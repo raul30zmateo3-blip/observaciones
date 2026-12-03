@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-03T14:58:23+00:00",
+ "actualizado": "2026-12-03T21:57:37+00:00",
  "filas": [
   {
    "id": "OBS-001",
@@ -861,6 +861,42 @@
    "area": "SUPERVISOR SOCIAL",
    "observacion": "AUSENCIA DE PROMOTORES ENCAMPO",
    "descripcion": "Segun información del Coordinador Social de la contratista, que no salen a campo por falta de movildiad, se informa que no se esta cumpliendo con las actividades programadas segun cronograma de intervención semanal.",
+   "fecha_registro": "2026-12-03",
+   "fecha_subsanacion": "",
+   "responsable": ""
+  },
+  {
+   "id": "OBS-073",
+   "frente": "FRENTE 1",
+   "sector": "Sector 10",
+   "cuadrante": "Cuadrante 100",
+   "area": "MECÁNICA DE SUELOS Y GEOTÉCNIA",
+   "observacion": "COLECTOR ULIACHIN: INCONSISTENCIAs DE EJECUCIÓN",
+   "descripcion": "COLECTOR ULIACHIN: SE REALIZO LA VERIFICACIÓN DE TRABAJOS DE EXCAVACIÓN  EN TRAMO MH-4224 @ MH-4166, DE LA VERIFICACIÓN SE CORROBORA LO SIGUIENTE , LA ALTURA PROMEDIO ES DE 2.504M, Y SEGÚN VERIFICACIÓN DE LA PARTIDA NO SE CUENTA CON ESE RANGO PARA SU VALORIZACIÓN, ADEMÁS EL DIÁMETRO CONSIDERADO EN EL PRESUPUESTO ES DE 315MM Y EN CAMPO SE ESTA INSTALANDO UNA TUBERÍA DE DIÁMETRO 355MM.COMUNICO LAS INCONSISTENCIAS DETECTADAS PARA CONOCIMIENTO Y AFINES",
+   "fecha_registro": "2026-12-03",
+   "fecha_subsanacion": "",
+   "responsable": "Ing. Denin"
+  },
+  {
+   "id": "OBS-074",
+   "frente": "FRENTE 1",
+   "sector": "Sector 5",
+   "cuadrante": "Cuadrante 55",
+   "area": "TODOS",
+   "observacion": "ZANJA ABIERTA MAS DE 1 MES Y MEDIO",
+   "descripcion": "Se evidencia un tramo de zanja abierta que permanece sin cierre desde hace más de un mes y medio. Asimismo, se constata que el 50 % del personal asignado a este frente ha sido reubicado al Cuadrante 14, situación que está generando un retraso significativo en el avance programado de la obra.",
+   "fecha_registro": "2026-12-03",
+   "fecha_subsanacion": "",
+   "responsable": ""
+  },
+  {
+   "id": "OBS-075",
+   "frente": "FRENTE 3",
+   "sector": "Sector 11",
+   "cuadrante": "CUADRANTE 24",
+   "area": "MECÁNICA DE SUELOS Y GEOTÉCNIA",
+   "observacion": "INSTALACION DE BUZON ADICIONAL SIN PLANO APROBADO",
+   "descripcion": "CUADRANTE 24 – SECTOR 11 – MARIÁTEGUI: Durante la verificación de los trabajos en el tramo B-732 @ BE-861, se identificó que se está considerando la instalación de un buzón adicional; sin embargo, a la fecha no se cuenta con el plano de replanteo debidamente aprobado que sustente y autorice la ejecución de dicho trabajo. Se comunica esta situación para conocimiento y fines correspondientes.",
    "fecha_registro": "2026-12-03",
    "fecha_subsanacion": "",
    "responsable": ""
