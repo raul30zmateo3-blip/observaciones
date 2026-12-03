@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-02T21:57:47+00:00",
+ "actualizado": "2026-12-03T14:58:23+00:00",
  "filas": [
   {
    "id": "OBS-001",
@@ -852,6 +852,18 @@
    "fecha_registro": "2026-11-25",
    "fecha_subsanacion": "",
    "responsable": "RAUL"
+  },
+  {
+   "id": "OBS-072",
+   "frente": "TODOS LOS FRENTES",
+   "sector": "",
+   "cuadrante": "todos",
+   "area": "SUPERVISOR SOCIAL",
+   "observacion": "AUSENCIA DE PROMOTORES ENCAMPO",
+   "descripcion": "Segun información del Coordinador Social de la contratista, que no salen a campo por falta de movildiad, se informa que no se esta cumpliendo con las actividades programadas segun cronograma de intervención semanal.",
+   "fecha_registro": "2026-12-03",
+   "fecha_subsanacion": "",
+   "responsable": ""
   }
  ]
 }
