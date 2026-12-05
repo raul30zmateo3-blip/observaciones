@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-04T21:57:58+00:00",
+ "actualizado": "2026-12-05T14:55:56+00:00",
  "filas": [
   {
    "id": "OBS-001",
@@ -908,8 +908,20 @@
    "cuadrante": "CUADRANTE 41,55,98",
    "area": "TODOS",
    "observacion": "ZANJA ABIERTA MAS DE 1 MES Y DESABASTECIMIENTO DE MATERIALES",
-   "descripcion": "Cuadrante 55: Se observa que la zanja permanece abierta por un periodo mayor a un mes, evidenciándose retraso en la ejecución de los trabajos. Asimismo, se realizó la coordinación con el ingeniero de campo y el maestro de obra, quienes manifestaron que aún no se cuenta con la llegada del material solicitado mediante requerimiento hace más de 10 días. Además, indican que, a la fecha, no disponen de combustible (gasolina) ni cemento, situación que dificulta el desarrollo normal de las actividades programadas.",
-   "fecha_registro": "",
+   "descripcion": "Cuadrante 55: Se observa que la zanja permanece abierta por un periodo mayor a un mes, evidenciándose retraso en la ejecución de los trabajos. Asimismo, se realizó la coordinación con el ingeniero de campo y el maestro de obra, quienes manifestaron que aún no se cuenta con la llegada del material  solicitado mediante requerimiento hace más de 10 días. Además, indican que, a la fecha, no disponen de combustible (gasolina) ni cemento, situación que dificulta el desarrollo normal de las actividades programadas.",
+   "fecha_registro": "2026-12-04",
+   "fecha_subsanacion": "",
+   "responsable": ""
+  },
+  {
+   "id": "OBS-077",
+   "frente": "FRENTE 1",
+   "sector": "Sector 6",
+   "cuadrante": "CUADRANTE 84",
+   "area": "TODOS",
+   "observacion": "ZANJA ABIERTA AL COSTADO DE LA PISTA PRINCIPAL",
+   "descripcion": "Cuadrante 84: Se observa que la zanja permanece abierta al costado de la vía principal, sin presencia de trabajadores en el área de intervención, evidenciándose la paralización de los trabajos.",
+   "fecha_registro": "2026-12-04",
    "fecha_subsanacion": "",
    "responsable": ""
   }
