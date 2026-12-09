@@ -1,0 +1,169 @@
+"""Extrae del Excel «V. CONTROL REDES ALCANTARILLADO - PASCO.xlsx» los datos por tramo de las
+hojas TOPOGRAFIA, MECANICA DE SUELOS y ALCANTARILLADO, y los guarda en datos.json para la página.
+
+Uso: python3 extraer.py archivo.xlsx datos.json
+"""
+import json
+import re
+import sys
+import warnings
+from datetime import datetime, date, timezone
+
+import openpyxl
+
+warnings.filterwarnings("ignore")
+
+
+def txt(v):
+    if v is None:
+        return ""
+    if isinstance(v, (datetime, date)):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v).strip()
+
+
+def fecha(v):
+    return v.strftime("%Y-%m-%d") if isinstance(v, (datetime, date)) else ""
+
+
+def num(v):
+    try:
+        return round(float(v), 3)
+    except (TypeError, ValueError):
+        return None
+
+
+def estado(v):
+    s = txt(v).upper()
+    return s if s else "SIN APROBAR"
+
+
+def filas(wb, hoja, col_nombre):
+    ws = wb[hoja]
+    out = []
+    for r in ws.iter_rows(min_row=3, values_only=True):
+        nombre = txt(r[col_nombre]) if len(r) > col_nombre else ""
+        if nombre and nombre != "- al -":
+            out.append(r)
+    return out
+
+
+EMOJIS = ("⚠", "💰", "⏳", "✅", "❗", "🔴", "🟡", "🟢", "📌", "ℹ")
+
+
+def valor(v):
+    if v is None:
+        return None
+    if isinstance(v, (datetime, date)):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, float):
+        return int(v) if v.is_integer() else round(v, 6)
+    if isinstance(v, str):
+        v = v.strip()
+        return v or None
+    return v
+
+
+def leer_dashboard(wb, hoja):
+    """Convierte una hoja DASHBOARD en una lista de bloques: títulos, párrafos, alertas y tablas."""
+    ws = wb[hoja]
+    items, tabla = [], None
+
+    def cerrar():
+        nonlocal tabla
+        if tabla and tabla["filas"]:
+            items.append(tabla)
+        tabla = None
+
+    for r in ws.iter_rows(values_only=True):
+        celdas = [(j, valor(v)) for j, v in enumerate(r)]
+        celdas = [(j, v) for j, v in celdas if v is not None]
+        if not celdas:
+            cerrar()
+            continue
+        j0, v0 = celdas[0]
+        if len(celdas) == 1:
+            if not isinstance(v0, str) or j0 > 1:
+                continue
+            cerrar()
+            if v0.startswith(EMOJIS):
+                items.append({"k": "alerta", "t": v0})
+            elif (v0[:2].rstrip(")").isdigit() or v0.startswith("Fuente") or v0.endswith(".") or re.search(r"\.\s+[A-ZÁÉÍÓÚÑ]", v0)
+                  or len(v0) > 170):
+                items.append({"k": "p", "t": v0})
+            else:
+                items.append({"k": "h", "t": v0})
+            continue
+        if isinstance(v0, str) and v0.startswith("Filtro estado de tramo"):
+            if tabla is not None:
+                tabla["filtro"] = " ".join(str(v) for _, v in celdas[1:])
+            continue
+        if isinstance(v0, str) and v0.startswith("Criterios"):
+            cerrar()
+            items.append({"k": "p", "t": "Criterios: " + " ".join(str(v) for _, v in celdas[1:])})
+            continue
+        if tabla is None:
+            if all(isinstance(v, str) for _, v in celdas):
+                tabla = {"k": "tabla", "cols": [j for j, _ in celdas], "cab": [v for _, v in celdas], "filas": []}
+            continue
+        fila = dict(celdas)
+        tabla["filas"].append([fila.get(j) for j in tabla["cols"]])
+    cerrar()
+    for t in items:
+        t.pop("cols", None)
+    return items
+
+
+def main(entrada, salida):
+    wb = openpyxl.load_workbook(entrada, data_only=True, read_only=True)
+    T = filas(wb, "TOPOGRAFIA", 0)
+    M = filas(wb, "MECANICA DE SUELOS", 4)
+    A = filas(wb, "ALCANTARILLADO", 4)
+    if not (len(T) == len(M) == len(A)) or not T:
+        sys.exit(f"Las hojas no tienen la misma cantidad de tramos (T={len(T)}, M={len(M)}, A={len(A)}); no se cambia datos.json")
+    tramos = []
+    for i, (t, m, a) in enumerate(zip(T, M, A)):
+        if txt(t[0]) != txt(m[4]) or txt(t[0]) != txt(a[4]):
+            sys.exit(f"El tramo {i + 1} no coincide entre hojas ({t[0]} / {m[4]} / {a[4]}); no se cambia datos.json")
+        tramos.append({
+            "n": i + 1,
+            "tramo": txt(t[0]),
+            "frente": txt(t[2]),
+            "sector": txt(t[3]),
+            "cuadrante": txt(t[4]),
+            "tipo": txt(t[6]).upper(),
+            "lh": num(t[25]),
+            "li": num(t[26]),
+            "alt": num(t[28]),
+            "material": txt(a[8]),
+            "dn": txt(a[9]),
+            "topo_obs": txt(t[11]),
+            "et": {
+                "trazo": {"e": estado(t[8]), "f": fecha(t[9]), "p": txt(t[10]), "v": fecha(t[12]), "lib": txt(t[29]).upper()},
+                "exc": {"e": estado(m[20]), "f": fecha(m[21]), "p": txt(m[23]), "v": fecha(m[24]), "lib": txt(m[22]).upper(),
+                        "suelo": " + ".join(x for x in (txt(m[8]), txt(m[14])) if x), "h": num(m[12])},
+                "den": {"e": estado(m[27]), "f": fecha(m[28]), "p": txt(m[31]), "v": fecha(m[32]), "res": num(m[29])},
+                "rel": {"e": estado(m[33]), "f": "", "p": txt(m[34]), "v": fecha(m[35])},
+                "ins": {"e": estado(a[12]), "f": fecha(a[13]), "p": txt(a[15]), "v": fecha(a[16]), "lib": txt(a[14]).upper(),
+                        "long": num(a[10])},
+                "pza": {"e": estado(a[18]), "f": fecha(a[19]), "p": txt(a[20]), "v": fecha(a[21]), "lib": txt(a[17]).upper()},
+                "pzt": {"e": estado(a[22]), "f": fecha(a[23]), "p": txt(a[24]), "v": fecha(a[25])},
+                "des": {"e": estado(a[26]), "f": fecha(a[27]), "p": txt(a[29]), "v": fecha(a[30]), "long": num(a[28])},
+            },
+            "obs_ms": " ".join(x for x in (txt(m[25]), txt(m[36])) if x),
+            "obs_alc": txt(a[11]),
+        })
+    dashboards = {
+        "topo": leer_dashboard(wb, "DASHBOARD TOPOGRAFÍA"),
+        "ms": leer_dashboard(wb, "DASHBOARD MECANICA DE SUELOS"),
+        "alc": leer_dashboard(wb, "DASHBOARD ALCANTARILLADO"),
+    }
+    datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "dashboards": dashboards, "tramos": tramos}
+    json.dump(datos, open(salida, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print("OK", len(tramos), "tramos")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

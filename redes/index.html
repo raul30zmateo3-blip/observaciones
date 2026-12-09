@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Redes de Alcantarillado – Pasco</title>
+<meta name="description" content="Avance de Topografía, Mecánica de Suelos y Alcantarillado: dashboards, alertas y búsqueda por tramo.">
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --fg: #1d2430; --muted: #5f6b7a; --line: #e3e7ec;
+    --ok: #2e8540; --okbg: #e3f2e6; --bad: #c0392b; --badbg: #fbe7e4; --warn: #b7791f; --warnbg: #fdf3dc;
+    --pend: #d5dbe3; --accent: #2f6fb0; --accentbg: #e6eff8; --infobg: #e8f0fa;
+    --topo: #2f6fb0; --ms: #9a6331; --alc: #1f8a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14181e; --panel: #1c222a; --fg: #e8edf3; --muted: #9aa6b4; --line: #2c343e;
+      --ok: #5cbf72; --okbg: #1f3326; --bad: #ec6b5e; --badbg: #3a2220; --warn: #e0a640; --warnbg: #3a3020;
+      --pend: #3a434f; --accent: #5b9bd9; --accentbg: #1e2d3d; --infobg: #1e2d3d; --topo: #5b9bd9; --ms: #c99260; --alc: #4fc0c0; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 22px 16px 40px; }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 6px; }
+  .estado { font-size: .82rem; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  button, select, input { font: inherit; font-size: .86rem; }
+  .btn { border: 1px solid var(--line); background: var(--panel); color: var(--fg); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.prim { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 16px; position: sticky; top: 0; background: var(--bg); z-index: 6; }
+  .tab { border: none; background: none; color: var(--muted); padding: 11px 14px; cursor: pointer; border-bottom: 3px solid transparent; font-weight: 600; }
+  .tab[aria-selected=true] { color: var(--fg); border-bottom-color: var(--accent); }
+  .tab[data-tab=topo][aria-selected=true] { border-bottom-color: var(--topo); }
+  .tab[data-tab=ms][aria-selected=true] { border-bottom-color: var(--ms); }
+  .tab[data-tab=alc][aria-selected=true] { border-bottom-color: var(--alc); }
+  .grid { display: grid; gap: 12px; }
+  .cols3 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; margin-bottom: 12px; scroll-margin-top: 60px; }
+  .card > h3 { font-size: 1.05rem; margin: 0 0 6px; }
+  .card .p, .p { font-size: .84rem; color: var(--muted); margin: 6px 0; line-height: 1.5; }
+  .seccion { margin: 26px 0 10px; font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px; scroll-margin-top: 60px; }
+  .seccion::before { content: ""; width: 5px; height: 22px; border-radius: 3px; background: var(--area, var(--accent)); }
+  .titulo-area { border-left: 6px solid var(--area); padding: 6px 0 6px 12px; margin: 0 0 10px; }
+  .titulo-area h2 { margin: 0; font-size: 1.3rem; }
+  .indice { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+  .indice a { font-size: .78rem; text-decoration: none; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+  .indice a:hover { border-color: var(--area, var(--accent)); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .kpi { background: var(--bg); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .kpi .l { font-size: .74rem; color: var(--muted); line-height: 1.3; min-height: 2.6em; }
+  .kpi .v { font-size: 1.55rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 2px; }
+  .kpi.pc .v { color: var(--area, var(--accent)); }
+  .meter { height: 6px; background: var(--pend); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .meter span { display: block; height: 100%; background: var(--area, var(--accent)); }
+  .callout { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; margin: 8px 0; font-size: .88rem; line-height: 1.45; cursor: pointer; border: 1px solid transparent; }
+  .callout:hover { border-color: var(--muted); }
+  .callout.bad { background: var(--badbg); } .callout.ok { background: var(--okbg); } .callout.warn { background: var(--warnbg); } .callout.info { background: var(--infobg); }
+  .callout .ir { margin-left: auto; white-space: nowrap; font-size: .78rem; color: var(--muted); }
+  details.reglas { margin: 8px 0; font-size: .84rem; }
+  details.reglas summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  details.reglas p { color: var(--muted); margin: 6px 0; line-height: 1.5; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: bottom; background: var(--panel); position: sticky; top: 0; }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.largo { min-width: 260px; } td.nw { white-space: nowrap; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.total td { font-weight: 700; background: var(--bg); }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--accentbg); }
+  .pbar { display: block; height: 4px; background: var(--pend); border-radius: 2px; margin-top: 3px; min-width: 50px; }
+  .pbar i { display: block; height: 100%; background: var(--area, var(--accent)); border-radius: 2px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600; white-space: nowrap; }
+  .chip.ok { background: var(--okbg); color: var(--ok); } .chip.bad { background: var(--badbg); color: var(--bad); }
+  .chip.pend { background: var(--line); color: var(--muted); } .chip.warn { background: var(--warnbg); color: var(--warn); } .chip.info { background: var(--infobg); color: var(--accent); }
+  .tabla-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 8px; font-size: .8rem; color: var(--muted); }
+  .tabla-tools input { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); min-width: 200px; }
+  .cuenta { display: inline-block; background: var(--area, var(--accent)); color: #fff; border-radius: 999px; padding: 1px 9px; font-size: .78rem; margin-left: 6px; vertical-align: 2px; }
+  svg.chart { width: 100%; height: auto; display: block; margin: 6px 0 4px; }
+  svg.chart text { font-size: 11px; fill: var(--muted); }
+  .chart-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 6px; padding: 6px 9px; font-size: .78rem; white-space: nowrap; z-index: 4; }
+  .rel { position: relative; }
+  .heat td.h { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; cursor: pointer; }
+  .heat td.h small { display: block; font-weight: 400; color: var(--muted); font-size: .68rem; }
+  .area-res { border-top: 5px solid var(--area); }
+  .area-res h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+  .filtros label { font-size: .76rem; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+  .filtros select, .filtros input { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); }
+  .dots { display: flex; gap: 3px; } .dots span { width: 12px; height: 12px; border-radius: 3px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .76rem; color: var(--muted); margin: 4px 0; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .modal-fondo { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; z-index: 20; overflow-y: auto; }
+  .modal { background: var(--panel); border-radius: 12px; max-width: 780px; width: 100%; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .modal h3 { margin: 0 0 4px; font-size: 1.3rem; }
+  .modal .cerrar { float: right; }
+  .etapas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
+  .etapa { border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: .82rem; }
+  .etapa h4 { margin: 0 0 6px; font-size: .86rem; display: flex; justify-content: space-between; gap: 6px; }
+  .etapa div { color: var(--muted); }
+  footer { margin-top: 24px; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Control de Redes de Alcantarillado – Pasco</h1>
+  <p class="sub">Topografía · Mecánica de Suelos · Alcantarillado</p>
+  <div class="estado"><span id="estado">Cargando datos…</span><button class="btn" id="recargar" type="button">⟳ Actualizar</button></div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
+    <button class="tab" role="tab" data-tab="topo">Topografía</button>
+    <button class="tab" role="tab" data-tab="ms">Mecánica de suelos</button>
+    <button class="tab" role="tab" data-tab="alc">Alcantarillado</button>
+    <button class="tab" role="tab" data-tab="tramos">Buscar tramo</button>
+  </div>
+
+  <section id="tab-resumen"></section>
+  <section id="tab-topo" style="--area:var(--topo)" hidden></section>
+  <section id="tab-ms" style="--area:var(--ms)" hidden></section>
+  <section id="tab-alc" style="--area:var(--alc)" hidden></section>
+
+  <section id="tab-tramos" hidden>
+    <div class="card">
+      <h3>Buscar tramo</h3>
+      <p class="p">Estado de cada tramo en las 8 etapas, tomado de las hojas TOPOGRAFIA, MECANICA DE SUELOS y ALCANTARILLADO. Haz clic en un tramo para ver fechas y protocolos.</p>
+      <div class="filtros">
+        <label>Buscar<input type="search" id="f-buscar" placeholder="Tramo o buzón, ej.: B-2593"></label>
+        <label>Sector<select id="f-sector"><option value="">Todos</option></select></label>
+        <label>Cuadrante<select id="f-cuad"><option value="">Todos</option></select></label>
+        <label>Tipo de red<select id="f-tipo"><option value="">Todas</option></select></label>
+        <label>Avance<select id="f-avance"><option value="">Todos</option><option value="completo">Todas las etapas aprobadas</option><option value="pendiente">Con etapas sin aprobar</option><option value="observado">Con observación</option></select></label>
+        <button class="btn" id="limpiar" type="button">Limpiar</button>
+        <button class="btn" id="csv" type="button">⬇ Descargar CSV</button>
+      </div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>Aprobado</span><span><i style="background:var(--bad)"></i>Observado</span><span><i style="background:var(--pend)"></i>Sin aprobar</span>
+        <span>Orden: trazo · excavación · densidad · relleno · instalación · PH zanja abierta · PH zanja tapada · desvío</span></div>
+      <p class="p" id="tramos-info"></p>
+      <div class="tablewrap" style="max-height:70vh">
+        <table><thead><tr><th>N°</th><th>Tramo</th><th>Sector</th><th>Cuad.</th><th>Tipo</th><th class="n">LH (m)</th><th>Etapas</th><th class="n">Aprob.</th></tr></thead><tbody id="tabla-tramos"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Fuente: archivo «V. CONTROL REDES ALCANTARILLADO - PASCO.xlsx» (hojas DASHBOARD TOPOGRAFÍA, DASHBOARD MECANICA DE SUELOS, DASHBOARD ALCANTARILLADO y sus hojas de datos). Las cifras, criterios y alertas son los del propio Excel. La página se actualiza automáticamente a las 9:50 a. m. y 4:50 p. m.
+  </footer>
+</div>
+
+<div class="modal-fondo" id="modal" hidden><div class="modal" id="modal-cuerpo"></div></div>
+
+<script>
+const AREAS = {
+  topo: { nombre: "Topografía", color: "var(--topo)" },
+  ms: { nombre: "Mecánica de suelos", color: "var(--ms)" },
+  alc: { nombre: "Alcantarillado", color: "var(--alc)" },
+};
+const ETAPAS = [
+  { k: "trazo", nombre: "Trazo y replanteo", area: "topo" },
+  { k: "exc", nombre: "Excavación", area: "ms" },
+  { k: "den", nombre: "Densidad", area: "ms" },
+  { k: "rel", nombre: "Relleno", area: "ms" },
+  { k: "ins", nombre: "Instalación de tubería", area: "alc" },
+  { k: "pza", nombre: "PH zanja abierta", area: "alc" },
+  { k: "pzt", nombre: "PH zanja tapada", area: "alc" },
+  { k: "des", nombre: "Desvío", area: "alc" },
+];
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
+
+// ===== Utilidades =====
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, ...hijos) {
+  const n = document.createElement(tag);
+  for (const [a, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (a === "class") n.className = v; else if (a === "style") n.style.cssText = v;
+    else if (a.startsWith("on")) n.addEventListener(a.slice(2), v); else n.setAttribute(a, v);
+  }
+  for (const h of hijos.flat(Infinity)) if (h != null && h !== false) n.append(h.nodeType ? h : String(h));
+  return n;
+}
+const esFecha = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const mes = (s) => { const [y, m] = s.split("-"); return MESES[+m - 1] + " " + y; };
+const fecha = (s) => (s ? s.split("-").reverse().join("/") : "—");
+const esPct = (cab) => /%/.test(cab);
+const nf = (v, dec) => v.toLocaleString("es-PE", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+function fmt(cab, v) {
+  if (v == null || v === "") return "";
+  if (typeof v === "number") {
+    if (esPct(cab)) return nf(v * 100, 1) + "%";
+    if (Number.isInteger(v)) return nf(v, 0);
+    return nf(v, /\(km\)/i.test(cab) ? 3 : 2);
+  }
+  if (esFecha(v)) return /mes/i.test(cab) ? mes(v) : fecha(v);
+  return String(v);
+}
+const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+const esSeccion = (t) => { const base = t.split("(")[0].trim(); return base.length > 3 && base === base.toUpperCase(); };
+const claseEstado = (v) => (v === "APROBADO" || v === "VALORIZADO" || v === "VALORIZABLE" ? "ok" : v === "OBSERVADO" || v === "CON OBSERVACIÓN" ? "bad" : v === "SIN APROBAR" || v === "EN PROCESO" ? "warn" : null);
+const hoyMes = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; })();
+
+let DATOS = null, TRAMOS = [], tabActual = "resumen";
+const pintado = {};
+
+// ===== Pestañas =====
+function irA(tab, ancla) {
+  tabActual = tab;
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  document.querySelectorAll("section[id^=tab-]").forEach((s) => (s.hidden = s.id !== "tab-" + tab));
+  try { history.replaceState(null, "", "#" + tab); } catch (e) {}
+  if (DATOS && !pintado[tab]) pintarTab(tab);
+  if (ancla) setTimeout(() => { const n = $(ancla); if (n) { if (n.tagName === "DETAILS") n.open = true; n.scrollIntoView({ block: "start" }); } }, 30);
+  else window.scrollTo({ top: 0 });
+}
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => irA(b.dataset.tab)));
+
+// ===== Tablas genéricas de los dashboards =====
+function tablaDash(t, opciones = {}) {
+  const cab = t.cab;
+  let filas = t.filas;
+  const esMensual = cab[0] && /^mes$/i.test(cab[0]);
+  if (esMensual) filas = filas.filter((f) => !esFecha(f[0]) || f[0] <= hoyMes);
+  const colTramo = cab.findIndex((c) => /nombre tramo/i.test(c));
+  const LIM = 12;
+  const tbody = el("tbody");
+  let filtro = "", verTodo = filas.length <= LIM + 3;
+  const info = el("span");
+  const mostrar = () => {
+    tbody.replaceChildren();
+    const q = filtro.toUpperCase();
+    const fs = q ? filas.filter((f) => f.some((v) => v != null && String(v).toUpperCase().includes(q))) : filas;
+    const vis = verTodo ? fs : fs.slice(0, LIM);
+    for (const f of vis) {
+      const primero = String(f[0] ?? "");
+      const tr = el("tr", { class: (/^(total|subtotal)/i.test(primero) ? "total " : "") + (colTramo >= 0 ? "click" : "") });
+      if (colTramo >= 0) tr.addEventListener("click", () => abrirTramoPorNombre(f[colTramo]));
+      f.forEach((v, i) => {
+        const c = cab[i] || "";
+        const num = typeof v === "number";
+        const td = el("td", { class: num ? "n" : typeof v === "string" && v.length > 40 ? "largo" : esFecha(v) || (typeof v === "string" && v.length <= 16) ? "nw" : null });
+        const txt = fmt(c, v);
+        const ce = typeof v === "string" ? claseEstado(v) : null;
+        if (ce) td.append(el("span", { class: "chip " + ce }, txt));
+        else if (typeof v === "string" && /^✔/.test(v)) td.append(el("span", { class: "chip ok" }, txt));
+        else if (typeof v === "string" && /^⚠/.test(v)) td.append(el("span", { class: "chip warn" }, txt));
+        else td.append(txt);
+        if (num && esPct(c) && !/^(total|subtotal)/i.test(primero)) td.append(el("span", { class: "pbar" }, el("i", { style: `width:${Math.max(0, Math.min(100, v * 100))}%` })));
+        tr.append(td);
+      });
+      tbody.append(tr);
+    }
+    info.textContent = q ? `${fs.length} de ${filas.length} filas` : `${filas.length} filas`;
+    btn.hidden = verTodo || fs.length <= LIM;
+    btn.textContent = `Ver las ${fs.length} filas`;
+  };
+  const btn = el("button", { class: "btn", type: "button", onclick: () => { verTodo = true; mostrar(); } });
+  const tabla = el("table", {}, el("thead", {}, el("tr", {}, cab.map((c, i) => el("th", { class: filas.some((f) => typeof f[i] === "number") ? "n" : null }, c)))), tbody);
+  const partes = [];
+  if (filas.length > LIM) {
+    partes.push(el("div", { class: "tabla-tools" }, el("input", { type: "search", placeholder: "Filtrar esta tabla…", oninput: (e) => { filtro = e.target.value.trim(); verTodo = !!filtro || filas.length <= LIM + 3; mostrar(); } }), info,
+      colTramo >= 0 ? el("span", {}, "· clic en una fila para ver el tramo") : null));
+  } else if (colTramo >= 0) partes.push(el("div", { class: "tabla-tools" }, "Clic en una fila para ver el tramo"));
+  partes.push(el("div", { class: "tablewrap", style: filas.length > 30 ? "max-height:520px" : null }, tabla));
+  partes.push(btn);
+  mostrar();
+  if (esMensual) partes.unshift(graficoMensual(cab, filas));
+  return partes;
+}
+
+function kpisDash(t) {
+  const f = t.filas[0];
+  return el("div", { class: "kpis" }, t.cab.map((c, i) => {
+    const v = f[i];
+    const pc = typeof v === "number" && esPct(c);
+    return el("div", { class: "kpi" + (pc ? " pc" : "") }, el("div", { class: "l" }, c), el("div", { class: "v" }, fmt(c, v) || "—"),
+      pc ? el("div", { class: "meter" }, el("span", { style: `width:${Math.max(0, Math.min(100, v * 100))}%` })) : null);
+  }));
+}
+
+// Gráfico mensual: barras = primera columna de cantidad; línea = primer % acumulado
+function graficoMensual(cab, filas) {
+  const fs = filas.filter((f) => esFecha(f[0]));
+  const iBar = 1, iPct = cab.findIndex((c) => esPct(c));
+  if (!fs.length) return null;
+  const W = 1100, H = 260, m = { l: 40, r: 46, t: 12, b: 26 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const maxB = Math.max(1, ...fs.map((f) => +f[iBar] || 0));
+  const bw = iw / fs.length;
+  const ns = "http://www.w3.org/2000/svg";
+  const S = (tag, a) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": `${cab[iBar]} por mes` });
+  for (let g = 0; g <= 4; g++) {
+    const y = m.t + ih - (ih * g) / 4;
+    svg.append(S("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: "var(--line)" }));
+    const tl = S("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }); tl.textContent = Math.round((maxB * g) / 4); svg.append(tl);
+    if (iPct >= 0) { const tr = S("text", { x: W - m.r + 6, y: y + 4 }); tr.textContent = g * 25 + "%"; svg.append(tr); }
+  }
+  const wrap = el("div", { class: "rel" });
+  const tip = el("div", { class: "chart-tip", hidden: "" });
+  const pts = [];
+  fs.forEach((f, i) => {
+    const x = m.l + i * bw, v = +f[iBar] || 0, h = (v / maxB) * ih;
+    const r = S("rect", { x: x + bw * 0.18, y: m.t + ih - h, width: bw * 0.64, height: Math.max(h, v ? 1 : 0), rx: 3, fill: "var(--area, var(--accent))", opacity: 0.85 });
+    svg.append(r);
+    if (i % Math.ceil(fs.length / 12) === 0 || i === fs.length - 1) { const t = S("text", { x: x + bw / 2, y: H - 8, "text-anchor": i === fs.length - 1 ? "end" : "middle" }); t.textContent = mes(f[0]); svg.append(t); }
+    if (iPct >= 0) pts.push([x + bw / 2, m.t + ih - (Math.min(1, +f[iPct] || 0)) * ih]);
+    const hit = S("rect", { x, y: m.t, width: bw, height: ih, fill: "transparent" });
+    hit.addEventListener("mousemove", (ev) => {
+      tip.hidden = false;
+      tip.replaceChildren(el("b", {}, mes(f[0])), el("br"), `${cab[iBar]}: ${fmt(cab[iBar], f[iBar])}`, iPct >= 0 ? [el("br"), `${cab[iPct]}: ${fmt(cab[iPct], f[iPct])}`] : null);
+      const b = wrap.getBoundingClientRect();
+      tip.style.left = Math.min(ev.clientX - b.left + 12, b.width - tip.offsetWidth - 4) + "px"; tip.style.top = ev.clientY - b.top - 50 + "px";
+    });
+    hit.addEventListener("mouseleave", () => (tip.hidden = true));
+    svg.append(hit);
+  });
+  if (pts.length) {
+    svg.insertBefore(S("polyline", { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: "var(--fg)", "stroke-width": 2 }), svg.lastChild);
+  }
+  wrap.append(svg, tip);
+  return el("div", {}, el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--area, var(--accent))" }), cab[iBar] + " (barras, eje izq.)"),
+    iPct >= 0 ? el("span", {}, el("i", { style: "background:var(--fg)" }), cab[iPct] + " (línea, eje der.)") : null), wrap);
+}
+
+// ===== Pintar un dashboard completo =====
+function pintarArea(area) {
+  const sec = $("tab-" + area); sec.replaceChildren();
+  const items = DATOS.dashboards[area] || [];
+  if (!items.length) { sec.append(el("p", { class: "p" }, "No se encontró el dashboard en el Excel.")); return; }
+  const cab = el("div", { class: "titulo-area" }, el("h2", {}, items[0].k === "h" ? items[0].t : AREAS[area].nombre));
+  sec.append(cab);
+  const indice = el("div", { class: "indice" });
+  sec.append(indice);
+  let card = null, reglas = null, contenedor = sec;
+  const ids = new Set();
+  const nuevoId = (t) => { let id = area + "-" + slug(t), k = 2; while (ids.has(id)) id = area + "-" + slug(t) + "-" + k++; ids.add(id); return id; };
+  const destinos = {};
+  const abrirCard = (titulo, esLista) => {
+    const id = nuevoId(titulo);
+    if (esLista) {
+      card = el("details", { class: "card", id }, el("summary", { style: "cursor:pointer;font-weight:700;font-size:1.02rem" }, titulo));
+    } else card = el("div", { class: "card", id }, el("h3", {}, titulo));
+    contenedor.append(card);
+    indice.append(el("a", { href: "#" + id, onclick: (e) => { e.preventDefault(); irA(area, id); } }, titulo.length > 46 ? titulo.slice(0, 44) + "…" : titulo));
+    if (/^ALERTAS/i.test(titulo)) destinos.alerta = id;
+    if (/VALORIZABLES/i.test(titulo)) destinos.valorizable = id;
+    if (/EN PROCESO/i.test(titulo)) destinos.proceso = id;
+    reglas = null;
+    return card;
+  };
+  items.slice(items[0].k === "h" ? 1 : 0).forEach((it) => {
+    if (it.k === "h") {
+      if (/^reglas/i.test(it.t)) { reglas = el("details", { class: "reglas" }, el("summary", {}, it.t)); (card || sec).append(reglas); return; }
+      if (esSeccion(it.t)) {
+        const lista = /^(ALERTAS|TRAMOS|VALORIZABLES|EN PROCESO)/i.test(it.t);
+        if (!lista) { abrirCard(it.t, false); card.style.borderTop = "4px solid var(--area)"; return; }
+        abrirCard(it.t, true);
+        return;
+      }
+      abrirCard(it.t, false);
+      return;
+    }
+    if (it.k === "p") {
+      if (/^\d\)/.test(it.t) || /^reglas/i.test(it.t)) {
+        if (!reglas) { reglas = el("details", { class: "reglas" }, el("summary", {}, /^reglas/i.test(it.t) ? "Reglas de clasificación" : "Reglas de clasificación")); (card || sec).append(reglas); }
+        reglas.append(el("p", {}, it.t));
+        return;
+      }
+      if (/^(Fuente|Criterios)/.test(it.t) && !card) { sec.append(el("p", { class: "p" }, it.t)); return; }
+      (card || sec).append(el("p", { class: "p" }, it.t));
+      return;
+    }
+    if (it.k === "alerta") {
+      const tipo = it.t.startsWith("⚠") ? "bad" : it.t.startsWith("💰") ? "ok" : it.t.startsWith("⏳") ? "warn" : "info";
+      const destino = tipo === "bad" ? "alerta" : tipo === "ok" ? "valorizable" : tipo === "warn" ? "proceso" : null;
+      const box = el("div", { class: "callout " + tipo, "data-destino": destino }, el("span", {}, it.t), destino ? el("span", { class: "ir" }, "Ver lista →") : null);
+      (card || sec).append(box);
+      return;
+    }
+    if (it.k === "tabla") {
+      if (!card) abrirCard("Detalle", false);
+      if (it.filtro && !/^\*/.test(it.filtro)) card.append(el("p", { class: "p" }, "Filtro: " + it.filtro));
+      if (it.filas.length === 1 && typeof it.filas[0][0] === "number") card.append(kpisDash(it));
+      else {
+        card.append(...tablaDash(it).filter(Boolean));
+        if (card.tagName === "DETAILS") card.querySelector("summary").append(el("span", { class: "cuenta" }, it.filas.length));
+      }
+    }
+  });
+  sec.querySelectorAll(".callout[data-destino]").forEach((c) => {
+    const id = destinos[c.dataset.destino];
+    if (id) c.addEventListener("click", () => irA(area, id)); else c.querySelector(".ir")?.remove();
+  });
+}
+
+// ===== Resumen =====
+function buscarTabla(area, regex) {
+  const items = DATOS.dashboards[area] || [];
+  let titulo = "";
+  for (const it of items) {
+    if (it.k === "h") titulo = it.t;
+    if (it.k === "tabla" && regex.test(titulo)) return it;
+  }
+  return null;
+}
+function pintarResumen() {
+  const sec = $("tab-resumen"); sec.replaceChildren();
+  const g = el("div", { class: "grid cols3" });
+  for (const [area, A] of Object.entries(AREAS)) {
+    const nivel1 = buscarTabla(area, /^NIVEL 1/i);
+    const card = el("div", { class: "card area-res", style: "--area:" + A.color });
+    card.append(el("h3", {}, A.nombre, el("button", { class: "btn", type: "button", onclick: () => irA(area) }, "Ver dashboard →")));
+    if (nivel1) {
+      const f = nivel1.filas[0];
+      const elegidos = nivel1.cab.map((c, i) => [c, f[i]]).filter(([c, v], i) => i === 0 || (typeof v === "number" && esPct(c)));
+      card.append(el("div", { class: "kpis" }, elegidos.map(([c, v]) => {
+        const pc = esPct(c);
+        return el("div", { class: "kpi" + (pc ? " pc" : "") }, el("div", { class: "l" }, c), el("div", { class: "v" }, fmt(c, v)),
+          pc ? el("div", { class: "meter" }, el("span", { style: `width:${Math.max(0, Math.min(100, v * 100))}%` })) : null);
+      })));
+    }
+    for (const it of (DATOS.dashboards[area] || []).filter((x) => x.k === "alerta")) {
+      const tipo = it.t.startsWith("⚠") ? "bad" : it.t.startsWith("💰") ? "ok" : it.t.startsWith("⏳") ? "warn" : "info";
+      card.append(el("div", { class: "callout " + tipo, onclick: () => irA(area) }, it.t));
+    }
+    g.append(card);
+  }
+  sec.append(g);
+  // Avance por sector combinado
+  const tablas = Object.keys(AREAS).map((a) => [a, buscarTabla(a, /^Avance por sector/i)]).filter(([, t]) => t);
+  if (tablas.length) {
+    const sectores = [...new Set(tablas.flatMap(([, t]) => t.filas.map((f) => f[0])))].filter((s) => s && !/^total/i.test(s));
+    const cols = tablas.flatMap(([a, t]) => t.cab.map((c, i) => ({ a, t, c, i })).filter((x) => esPct(x.c)));
+    const tb = el("tbody");
+    for (const s of sectores.concat(["Total"])) {
+      tb.append(el("tr", { class: s === "Total" ? "total" : "" }, el("td", {}, el("b", {}, s)), cols.map((x) => {
+        const fila = x.t.filas.find((f) => String(f[0]).toUpperCase() === s.toUpperCase());
+        const v = fila ? fila[x.i] : null;
+        const p = typeof v === "number" ? Math.max(0, Math.min(1, v)) : 0;
+        return el("td", { class: "h", title: `${s} · ${AREAS[x.a].nombre} · ${x.c}`, style: `background:color-mix(in srgb, ${AREAS[x.a].color} ${Math.round(p * 45)}%, transparent)`,
+          onclick: s === "Total" ? null : () => { $("f-sector").value = s; actualizarCuadrantes(); filtrarTramos(); irA("tramos"); } }, typeof v === "number" ? fmt(x.c, v) : "—");
+      })));
+    }
+    sec.append(el("div", { class: "card" }, el("h3", {}, "Avance por sector – las tres áreas"),
+      el("p", { class: "p" }, "Porcentajes de la tabla «Avance por sector – General» de cada dashboard. Haz clic en una celda para ver los tramos de ese sector."),
+      el("div", { class: "tablewrap" }, el("table", { class: "heat" },
+        el("thead", {}, el("tr", {}, el("th", {}, "Sector"), cols.map((x) => el("th", { style: `text-align:center;border-top:3px solid ${AREAS[x.a].color}` }, x.c)))), tb))));
+  }
+  // Comparativo de avance mensual acumulado
+  const mens = Object.keys(AREAS).map((a) => [a, buscarTabla(a, /^Avance mensual/i)]).filter(([, t]) => t);
+  if (mens.length) sec.append(el("div", { class: "card" }, el("h3", {}, "Avance mensual acumulado"),
+    el("p", { class: "p" }, "Primer porcentaje acumulado de cada tabla «Avance mensual – General»."), graficoComparado(mens)));
+}
+
+function graficoComparado(mens) {
+  const series = mens.map(([a, t]) => {
+    const i = t.cab.findIndex((c) => esPct(c));
+    return { a, nombre: t.cab[i], pts: t.filas.filter((f) => esFecha(f[0]) && f[0] <= hoyMes).map((f) => [f[0], +f[i] || 0]) };
+  });
+  const meses = [...new Set(series.flatMap((s) => s.pts.map((p) => p[0])))].sort();
+  const W = 1200, H = 300, m = { l: 44, r: 30, t: 12, b: 26 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const ns = "http://www.w3.org/2000/svg";
+  const S = (tag, a) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "Avance mensual acumulado por área" });
+  const X = (mm) => m.l + (meses.length > 1 ? (meses.indexOf(mm) / (meses.length - 1)) * iw : iw / 2);
+  for (let g = 0; g <= 4; g++) { const y = m.t + ih - (ih * g) / 4; svg.append(S("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: "var(--line)" })); const t = S("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }); t.textContent = g * 25 + "%"; svg.append(t); }
+  meses.forEach((mm, i) => { if (i % Math.ceil(meses.length / 10) === 0 || i === meses.length - 1) { const t = S("text", { x: X(mm), y: H - 8, "text-anchor": i === meses.length - 1 ? "end" : i === 0 ? "start" : "middle" }); t.textContent = mes(mm); svg.append(t); } });
+  for (const s of series) {
+    svg.append(S("polyline", { points: s.pts.map(([mm, v]) => `${X(mm)},${m.t + ih - Math.min(1, v) * ih}`).join(" "), fill: "none", stroke: AREAS[s.a].color, "stroke-width": 2.5 }));
+    const u = s.pts[s.pts.length - 1];
+    if (u) { const c = S("circle", { cx: X(u[0]), cy: m.t + ih - Math.min(1, u[1]) * ih, r: 4, fill: AREAS[s.a].color }); svg.append(c); }
+  }
+  return el("div", {}, el("div", { class: "legend" }, series.map((s) => { const u = s.pts[s.pts.length - 1]; return el("span", {}, el("i", { style: "background:" + AREAS[s.a].color }), `${AREAS[s.a].nombre}: ${s.nombre}${u ? " · " + fmt("%", u[1]) : ""}`); })), svg);
+}
+
+// ===== Buscar tramo =====
+const orden = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
+function llenar(sel, valores, etq) { const a = sel.value; while (sel.options.length > 1) sel.remove(1); for (const v of valores) sel.add(new Option(etq ? etq(v) : v, v)); sel.value = valores.includes(a) ? a : ""; }
+function actualizarCuadrantes() { const s = $("f-sector").value; llenar($("f-cuad"), [...new Set(TRAMOS.filter((t) => !s || t.sector === s).map((t) => t.cuadrante))].filter(Boolean).sort(orden)); }
+const est = (t, k) => t.et[k].e;
+const tieneObs = (t) => ETAPAS.some((e) => est(t, e.k) === "OBSERVADO") || !!(t.topo_obs || t.obs_ms || t.obs_alc);
+const colorE = (e) => (e === "APROBADO" ? "var(--ok)" : e === "OBSERVADO" ? "var(--bad)" : "var(--pend)");
+let FILTRADOS = [];
+function filtrarTramos() {
+  const q = $("f-buscar").value.trim().toUpperCase(), s = $("f-sector").value, c = $("f-cuad").value, ti = $("f-tipo").value, av = $("f-avance").value;
+  FILTRADOS = TRAMOS.filter((t) => (!q || t.tramo.toUpperCase().includes(q)) && (!s || t.sector === s) && (!c || t.cuadrante === c) && (!ti || t.tipo === ti) &&
+    (!av || (av === "completo" && ETAPAS.slice(0, 7).every((e) => est(t, e.k) === "APROBADO")) || (av === "pendiente" && ETAPAS.slice(0, 7).some((e) => est(t, e.k) !== "APROBADO")) || (av === "observado" && tieneObs(t))));
+  const tb = $("tabla-tramos"); tb.replaceChildren();
+  for (const t of FILTRADOS) {
+    const n = ETAPAS.filter((e) => est(t, e.k) === "APROBADO").length;
+    tb.append(el("tr", { class: "click", onclick: () => detalle(t) }, el("td", {}, t.n), el("td", {}, t.tramo), el("td", {}, t.sector), el("td", {}, t.cuadrante),
+      el("td", {}, t.tipo ? t.tipo.charAt(0) + t.tipo.slice(1).toLowerCase() : ""), el("td", { class: "n" }, t.lh != null ? nf(t.lh, 2) : ""),
+      el("td", {}, el("div", { class: "dots" }, ETAPAS.map((e) => el("span", { style: "background:" + colorE(est(t, e.k)), title: `${e.nombre}: ${est(t, e.k)}` })))),
+      el("td", { class: "n" }, `${n}/${ETAPAS.length}`)));
+  }
+  if (!FILTRADOS.length) tb.append(el("tr", {}, el("td", { colspan: 8, class: "p" }, "No hay tramos con estos filtros.")));
+  $("tramos-info").textContent = `${FILTRADOS.length} de ${TRAMOS.length} tramos`;
+}
+["f-sector", "f-cuad", "f-tipo", "f-avance"].forEach((id) => $(id).addEventListener("change", () => { if (id === "f-sector") actualizarCuadrantes(); filtrarTramos(); }));
+$("f-buscar").addEventListener("input", filtrarTramos);
+$("limpiar").addEventListener("click", () => { ["f-sector", "f-cuad", "f-tipo", "f-avance"].forEach((id) => ($(id).value = "")); $("f-buscar").value = ""; actualizarCuadrantes(); filtrarTramos(); });
+$("csv").addEventListener("click", () => {
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const cab = ["N", "Tramo", "Frente", "Sector", "Cuadrante", "Tipo", "LH", "LI", "DN", ...ETAPAS.flatMap((e) => [e.nombre + " estado", e.nombre + " fecha", e.nombre + " protocolo", e.nombre + " valorización"])];
+  const lin = FILTRADOS.map((t) => [t.n, t.tramo, t.frente, t.sector, t.cuadrante, t.tipo, t.lh, t.li, t.dn, ...ETAPAS.flatMap((e) => [t.et[e.k].e, t.et[e.k].f, t.et[e.k].p, t.et[e.k].v])].map(q).join(";"));
+  const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + [cab.map(q).join(";"), ...lin].join("\r\n")], { type: "text/csv;charset=utf-8" })), download: "tramos_redes_alcantarillado.csv" });
+  document.body.append(a); a.click(); a.remove();
+});
+
+function abrirTramoPorNombre(nombre) {
+  const t = TRAMOS.find((x) => x.tramo === String(nombre).trim());
+  if (t) detalle(t);
+}
+function detalle(t) {
+  const m = $("modal-cuerpo"); m.replaceChildren();
+  m.append(el("button", { class: "btn cerrar", onclick: cerrar }, "✕ Cerrar"), el("h3", {}, t.tramo),
+    el("p", { class: "p" }, `N° ${t.n} · Sector ${t.sector} · Cuadrante ${t.cuadrante} · Frente ${t.frente || "—"} · ${t.tipo} · LH ${t.lh ?? "—"} m · LI ${t.li ?? "—"} m · ${t.material || ""} ${t.dn ? "DN " + t.dn : ""} · Altura prom. ${t.alt ?? "—"} m`));
+  const obsTxt = [t.topo_obs, t.obs_ms, t.obs_alc].filter(Boolean).join(" · ");
+  if (obsTxt) m.append(el("div", { class: "callout bad", style: "cursor:default" }, "Observación: " + obsTxt));
+  m.append(el("div", { class: "etapas" }, ETAPAS.map((e) => {
+    const s = t.et[e.k];
+    const l = [["Fecha", fecha(s.f)], ["Protocolo", s.p || "—"], ["Valorización", s.v ? mes(s.v) : "—"]];
+    if (s.lib) l.push(["Liberado / firma", s.lib]);
+    if (e.k === "den" && s.res != null) l.push(["Resultado", nf(s.res, 1) + "%"]);
+    if (e.k === "exc" && s.suelo) l.push(["Tipo de suelo", s.suelo]);
+    if ((e.k === "ins" || e.k === "des") && s.long != null) l.push(["Longitud", nf(s.long, 2) + " m"]);
+    const ce = s.e === "APROBADO" ? "ok" : s.e === "OBSERVADO" ? "bad" : "pend";
+    return el("div", { class: "etapa", style: "border-left:4px solid " + AREAS[e.area].color }, el("h4", {}, e.nombre, el("span", { class: "chip " + ce }, s.e)),
+      l.map(([a, b]) => el("div", {}, a + ": ", el("b", { style: "color:var(--fg)" }, b))));
+  })));
+  $("modal").hidden = false;
+}
+function cerrar() { $("modal").hidden = true; }
+$("modal").addEventListener("click", (ev) => { if (ev.target.id === "modal") cerrar(); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") cerrar(); });
+
+// ===== Carga =====
+function pintarTab(tab) {
+  if (tab === "resumen") pintarResumen();
+  else if (AREAS[tab]) pintarArea(tab);
+  else if (tab === "tramos") filtrarTramos();
+  pintado[tab] = true;
+}
+async function cargar() {
+  try {
+    const r = await fetch("datos.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("datos.json respondió " + r.status);
+    DATOS = await r.json();
+    TRAMOS = DATOS.tramos || [];
+    const f = new Date(DATOS.actualizado);
+    $("estado").textContent = "Datos del Excel al " + f.toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" }) + ", " +
+      f.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }) + " · se actualiza a las 9:50 a. m. y 4:50 p. m.";
+    llenar($("f-sector"), [...new Set(TRAMOS.map((t) => t.sector))].filter(Boolean).sort(orden));
+    llenar($("f-tipo"), [...new Set(TRAMOS.map((t) => t.tipo))].filter(Boolean).sort(orden), (v) => v.charAt(0) + v.slice(1).toLowerCase());
+    actualizarCuadrantes();
+    for (const k in pintado) delete pintado[k];
+    pintarTab(tabActual);
+  } catch (e) {
+    console.warn(e);
+    $("estado").textContent = "⚠️ No se pudieron cargar los datos. Prueba con Actualizar en un momento.";
+  }
+}
+$("recargar").addEventListener("click", cargar);
+const inicial = location.hash.slice(1);
+if (inicial && document.querySelector(`.tab[data-tab="${inicial}"]`)) irA(inicial);
+cargar();
+</script>
+</body>
+</html>
