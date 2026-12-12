@@ -7,7 +7,7 @@ import json
 import re
 import sys
 import warnings
-from datetime import datetime, date, timezone
+from datetime import datetime, date, time, timezone
 
 import openpyxl
 
@@ -58,6 +58,8 @@ def valor(v):
         return None
     if isinstance(v, (datetime, date)):
         return v.strftime("%Y-%m-%d")
+    if isinstance(v, time):  # celda de fecha en cero se lee como 00:00
+        return None if v == time(0, 0) else v.strftime("%H:%M")
     if isinstance(v, float):
         return int(v) if v.is_integer() else round(v, 6)
     if isinstance(v, str):
@@ -161,7 +163,9 @@ def main(entrada, salida):
         "alc": leer_dashboard(wb, "DASHBOARD ALCANTARILLADO"),
     }
     datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "dashboards": dashboards, "tramos": tramos}
-    json.dump(datos, open(salida, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    contenido = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))  # si falla, no toca datos.json
+    with open(salida, "w", encoding="utf-8") as f:
+        f.write(contenido)
     print("OK", len(tramos), "tramos")
 
 
