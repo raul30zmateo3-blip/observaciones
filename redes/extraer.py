@@ -75,28 +75,27 @@ def valor(v):
     return v
 
 
-def leer_dashboard(wb, hoja):
-    """Convierte una hoja DASHBOARD en una lista de bloques: títulos, párrafos, alertas y tablas."""
-    ws = wb[hoja]
-    items, tabla = [], None
+class _Bloques:
+    """Arma títulos, párrafos, alertas y tablas a partir de filas (lista de (columna, valor))."""
 
-    def cerrar():
-        nonlocal tabla
-        if tabla and tabla["filas"]:
-            items.append(tabla)
-        tabla = None
+    def __init__(self):
+        self.items, self.tabla = [], None
 
-    for r in ws.iter_rows(values_only=True):
-        celdas = [(j, valor(v)) for j, v in enumerate(r)]
-        celdas = [(j, v) for j, v in celdas if v is not None]
+    def cerrar(self):
+        if self.tabla and self.tabla["filas"]:
+            self.items.append(self.tabla)
+        self.tabla = None
+
+    def fila(self, celdas):
         if not celdas:
-            cerrar()
-            continue
+            self.cerrar()
+            return
+        items = self.items
         j0, v0 = celdas[0]
         if len(celdas) == 1:
-            if not isinstance(v0, str) or j0 > 1:
-                continue
-            cerrar()
+            if not isinstance(v0, str):
+                return
+            self.cerrar()
             if v0.startswith(EMOJIS):
                 items.append({"k": "alerta", "t": v0})
             elif (v0[:2].rstrip(")").isdigit() or v0.startswith("Fuente") or v0.endswith(".") or re.search(r"\.\s+[A-ZÁÉÍÓÚÑ]", v0)
@@ -104,25 +103,68 @@ def leer_dashboard(wb, hoja):
                 items.append({"k": "p", "t": v0})
             else:
                 items.append({"k": "h", "t": v0})
-            continue
+            return
         if isinstance(v0, str) and v0.startswith("Filtro estado de tramo"):
-            if tabla is not None:
-                tabla["filtro"] = " ".join(str(v) for _, v in celdas[1:])
-            continue
+            if self.tabla is not None:
+                self.tabla["filtro"] = " ".join(str(v) for _, v in celdas[1:])
+            return
         if isinstance(v0, str) and v0.startswith("Criterios"):
-            cerrar()
+            self.cerrar()
             items.append({"k": "p", "t": "Criterios: " + " ".join(str(v) for _, v in celdas[1:])})
-            continue
-        if tabla is None:
+            return
+        if self.tabla is None:
             if all(isinstance(v, str) for _, v in celdas):
-                tabla = {"k": "tabla", "cols": [j for j, _ in celdas], "cab": [v for _, v in celdas], "filas": []}
-            continue
+                self.tabla = {"k": "tabla", "cols": [j for j, _ in celdas], "cab": [v for _, v in celdas], "filas": []}
+            return
         fila = dict(celdas)
-        tabla["filas"].append([fila.get(j) for j in tabla["cols"]])
-    cerrar()
-    for t in items:
+        self.tabla["filas"].append([fila.get(j) for j in self.tabla["cols"]])
+
+
+def leer_dashboard(wb, hoja):
+    """Convierte una hoja DASHBOARD en una lista de bloques: títulos, párrafos, alertas y tablas.
+
+    Si una fila de título trae un segundo título más a la derecha (separado por columnas vacías),
+    lo que está desde esa columna se lee como una tabla lateral aparte y se coloca a continuación
+    del bloque principal, hasta la siguiente fila vacía."""
+    ws = wb[hoja]
+    principal, lateral, col_lat = _Bloques(), None, None
+
+    def cerrar_lateral():
+        nonlocal lateral, col_lat
+        if lateral is not None:
+            principal.cerrar()
+            lateral.cerrar()
+            principal.items.extend(lateral.items)
+        lateral, col_lat = None, None
+
+    for r in ws.iter_rows(values_only=True):
+        celdas = [(j, valor(v)) for j, v in enumerate(r)]
+        celdas = [(j, v) for j, v in celdas if v is not None]
+        if not celdas:
+            cerrar_lateral()
+            principal.cerrar()
+            continue
+        if (col_lat is None and len(celdas) == 2 and all(isinstance(v, str) for _, v in celdas)
+                and celdas[0][0] <= 1 and celdas[1][0] - celdas[0][0] > 2
+                and not celdas[0][1].startswith(("Filtro", "Criterios"))):
+            lateral, col_lat = _Bloques(), celdas[1][0]
+        # filas de una sola celda fuera de las dos primeras columnas no se leen (notas sueltas)
+        if col_lat is None:
+            if len(celdas) == 1 and celdas[0][0] > 1:
+                continue
+            principal.fila(celdas)
+            continue
+        izq = [(j, v) for j, v in celdas if j < col_lat]
+        der = [(j, v) for j, v in celdas if j >= col_lat]
+        if izq and not (len(izq) == 1 and izq[0][0] > 1):
+            principal.fila(izq)
+        if der:
+            lateral.fila(der)
+    cerrar_lateral()
+    principal.cerrar()
+    for t in principal.items:
         t.pop("cols", None)
-    return items
+    return principal.items
 
 
 def hipervinculos(entrada, hoja):
