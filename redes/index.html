@@ -513,9 +513,11 @@ function abrirTramoPorNombre(nombre) {
   if (t) detalle(t);
 }
 // Protocolo con enlace directo a su PDF en la carpeta compartida de OneDrive (si se encontró el archivo).
-function protocolo(p, id) {
-  const base = DATOS && DATOS.pdf_url;
-  if (!base || !id) return p;
+function protocolo(p, u) {
+  if (!u || !DATOS || !DATOS.pdf_url) return p;
+  const [c, id] = u.includes(":") ? u.split(":") : ["r", u];
+  const base = typeof DATOS.pdf_url === "string" ? DATOS.pdf_url : DATOS.pdf_url[c];
+  if (!base) return p;
   return el("a", { href: base.replace("{id}", id), target: "_blank", rel: "noopener", title: "Abrir el PDF del protocolo " + p,
     style: "color:var(--accent)" }, p + " 📄");
 }

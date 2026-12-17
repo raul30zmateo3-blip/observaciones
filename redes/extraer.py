@@ -165,6 +165,10 @@ def enlace_pdf(compartida):
             f"&parId={cid}%21s{carpeta}&o=OneUp")
 
 
+# Enlace "cualquiera con el vínculo puede ver" de PROTOCOLOS A COMPARTIR/DENSIDAD Y RELLENO (no está en el Excel)
+ENLACE_DENSIDAD_RELLENO = "https://1drv.ms/f/c/3aed8c8ca8235053/IgD3SnXG8H8UQ6-msj67v-TFAZ1p-Y8vBJIWEk_ej44bWTw?e=jNTQxa"
+
+
 def carpeta_compartida(entrada):
     """Enlace público (1drv.ms) de la carpeta de protocolos, tomado de los hipervínculos de las hojas."""
     try:
@@ -218,17 +222,34 @@ def main(entrada, salida):
             "obs_ms": " ".join(x for x in (txt(m[25]), txt(m[36])) if x),
             "obs_alc": txt(a[11]),
         })
-    # Enlace directo al PDF de cada protocolo (solo carpeta compartida REDES, con su id en pdf_ids.tsv)
+    # Enlace directo al PDF de cada protocolo: solo carpetas compartidas con "cualquiera con el vínculo" y con su id en el .tsv
     compartida = carpeta_compartida(entrada)
+    carpetas = {"REDES": ("r", compartida, "pdf_ids.tsv"),
+                "DENSIDAD Y RELLENO": ("d", ENLACE_DENSIDAD_RELLENO, "pdf_ids_dyr.tsv")}
+    aqui = os.path.dirname(os.path.abspath(__file__))
     ids = {}
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_ids.tsv"), encoding="utf-8") as f:
-            for linea in f:
-                partes = linea.rstrip("\n").split("\t")
-                if len(partes) == 2 and re.fullmatch(r"[0-9a-f]{32}", partes[1]):
-                    ids[partes[0].lower()] = partes[1]
-    except FileNotFoundError:
-        pass
+    for nombre, (clave, _, archivo) in carpetas.items():
+        ids[nombre] = {}
+        try:
+            with open(os.path.join(aqui, archivo), encoding="utf-8") as f:
+                for linea in f:
+                    partes = linea.rstrip("\n").split("\t")
+                    if len(partes) == 2 and re.fullmatch(r"[0-9a-f]{32}", partes[1]):
+                        ids[nombre][partes[0].lower()] = partes[1]
+        except FileNotFoundError:
+            pass
+
+    def buscar(carpeta, archivo):
+        tabla = ids.get(carpeta, {})
+        a = archivo.lower()
+        if a in tabla:
+            return tabla[a]
+        base = a[:-4]  # PDF con dos protocolos, p. ej. "DN-PRO-0001 Y DN-PRO-0002.pdf"
+        for n, pid in tabla.items():
+            if base in [x.strip() for x in n[:-4].split(" y ")]:
+                return pid
+        return None
+
     HL = {"ms": hipervinculos(entrada, "MECANICA DE SUELOS"), "alc": hipervinculos(entrada, "ALCANTARILLADO")}
     COLS = {"exc": ("ms", "AO", M), "den": ("ms", "AP", M), "rel": ("ms", "AQ", M),
             "ins": ("alc", "AG", A), "pza": ("alc", "AH", A), "pzt": ("alc", "AI", A), "des": ("alc", "AJ", A)}
@@ -242,28 +263,30 @@ def main(entrada, salida):
             else:
                 hoja, col, filas_h = COLS[k]
                 ref = HL[hoja].get((col, filas_h[i][-1]))
-            if not ref or ref[0].upper() != "REDES":
+            carpeta = ref[0].upper() if ref else ""
+            if carpeta not in carpetas or not carpetas[carpeta][1]:
                 continue
-            pid = ids.get(ref[1].lower())
+            pid = buscar(carpeta, ref[1])
             if pid:
-                s["u"] = pid
+                s["u"] = carpetas[carpeta][0] + ":" + pid
                 con_pdf += 1
             else:
-                faltan.add(ref[1])
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_faltantes.txt"), "w", encoding="utf-8") as f:
+                faltan.add(carpeta + "/" + ref[1])
+    with open(os.path.join(aqui, "pdf_faltantes.txt"), "w", encoding="utf-8") as f:
         f.write("".join(n + "\n" for n in sorted(faltan)))
+    pdf_url = {clave: enlace_pdf(enl) for clave, enl, _ in carpetas.values() if enlace_pdf(enl)}
     dashboards = {
         "topo": leer_dashboard(wb, "DASHBOARD TOPOGRAFÍA"),
         "ms": leer_dashboard(wb, "DASHBOARD MECANICA DE SUELOS"),
         "alc": leer_dashboard(wb, "DASHBOARD ALCANTARILLADO"),
     }
-    datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "carpeta_protocolos": compartida, "pdf_url": enlace_pdf(compartida),
+    datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "carpeta_protocolos": compartida, "pdf_url": pdf_url,
              "dashboards": dashboards, "tramos": tramos}
     contenido = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))  # si falla, no toca datos.json
     with open(salida, "w", encoding="utf-8") as f:
         f.write(contenido)
     print("OK", len(tramos), "tramos")
-    print(f"PDF enlazados: {con_pdf}; PDF de REDES sin id en pdf_ids.tsv: {len(faltan)} (ver pdf_faltantes.txt)")
+    print(f"PDF enlazados: {con_pdf}; PDF sin id en pdf_ids.tsv / pdf_ids_dyr.tsv: {len(faltan)} (ver pdf_faltantes.txt)")
 
 
 if __name__ == "__main__":
