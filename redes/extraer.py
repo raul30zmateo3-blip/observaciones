@@ -3,8 +3,10 @@ hojas TOPOGRAFIA, MECANICA DE SUELOS y ALCANTARILLADO, y los guarda en datos.jso
 
 Uso: python3 extraer.py archivo.xlsx datos.json
 """
+import html
 import json
 import re
+import zipfile
 import sys
 import warnings
 from datetime import datetime, date, time, timezone
@@ -118,6 +120,20 @@ def leer_dashboard(wb, hoja):
     return items
 
 
+def carpeta_compartida(entrada):
+    """Enlace público (1drv.ms) de la carpeta de protocolos, tomado de los hipervínculos de las hojas."""
+    try:
+        with zipfile.ZipFile(entrada) as z:
+            for n in sorted(z.namelist()):
+                if n.startswith("xl/worksheets/_rels/"):
+                    m = re.search(r'Target="(https://1drv\.ms/[^"]+)"', z.read(n).decode("utf-8", "ignore"))
+                    if m:
+                        return html.unescape(m.group(1))
+    except zipfile.BadZipFile:
+        pass
+    return ""
+
+
 def main(entrada, salida):
     wb = openpyxl.load_workbook(entrada, data_only=True, read_only=True)
     T = filas(wb, "TOPOGRAFIA", 0)
@@ -162,7 +178,8 @@ def main(entrada, salida):
         "ms": leer_dashboard(wb, "DASHBOARD MECANICA DE SUELOS"),
         "alc": leer_dashboard(wb, "DASHBOARD ALCANTARILLADO"),
     }
-    datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "dashboards": dashboards, "tramos": tramos}
+    datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "carpeta_protocolos": carpeta_compartida(entrada),
+             "dashboards": dashboards, "tramos": tramos}
     contenido = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))  # si falla, no toca datos.json
     with open(salida, "w", encoding="utf-8") as f:
         f.write(contenido)

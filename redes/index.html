@@ -512,15 +512,25 @@ function abrirTramoPorNombre(nombre) {
   const t = TRAMOS.find((x) => x.tramo === String(nombre).trim());
   if (t) detalle(t);
 }
+// Protocolo con enlace a la carpeta compartida de OneDrive; al hacer clic copia el N° para buscar el PDF.
+function protocolo(p) {
+  const url = DATOS && DATOS.carpeta_protocolos;
+  if (!url) return p;
+  const a = el("a", { href: url, target: "_blank", rel: "noopener", title: "Abre la carpeta de protocolos y copia «" + p + "» para buscar el PDF",
+    style: "color:var(--accent)", onclick: () => { try { navigator.clipboard.writeText(p); } catch (e) {} } }, p + " 📂");
+  return a;
+}
 function detalle(t) {
   const m = $("modal-cuerpo"); m.replaceChildren();
-  m.append(el("button", { class: "btn cerrar", onclick: cerrar }, "✕ Cerrar"), el("h3", {}, t.tramo),
+  m.append(el("button", { class: "btn cerrar", onclick: cerrar }, "✕ Cerrar"),
+    DATOS.carpeta_protocolos ? el("a", { class: "btn cerrar", style: "margin-right:8px;text-decoration:none", href: DATOS.carpeta_protocolos, target: "_blank", rel: "noopener" }, "📂 Carpeta de protocolos") : null,
+    el("h3", {}, t.tramo),
     el("p", { class: "p" }, `N° ${t.n} · Sector ${t.sector} · Cuadrante ${t.cuadrante} · Frente ${t.frente || "—"} · ${t.tipo} · LH ${t.lh ?? "—"} m · LI ${t.li ?? "—"} m · ${t.material || ""} ${t.dn ? "DN " + t.dn : ""} · Altura prom. ${t.alt ?? "—"} m`));
   const obsTxt = [t.topo_obs, t.obs_ms, t.obs_alc].filter(Boolean).join(" · ");
   if (obsTxt) m.append(el("div", { class: "callout bad", style: "cursor:default" }, "Observación: " + obsTxt));
   m.append(el("div", { class: "etapas" }, ETAPAS.map((e) => {
     const s = t.et[e.k];
-    const l = [["Fecha", fecha(s.f)], ["Protocolo", s.p || "—"], ["Valorización", s.v ? mes(s.v) : "—"]];
+    const l = [["Fecha", fecha(s.f)], ["Protocolo", s.p ? protocolo(s.p) : "—"], ["Valorización", s.v ? mes(s.v) : "—"]];
     if (s.lib) l.push(["Liberado / firma", s.lib]);
     if (e.k === "den" && s.res != null) l.push(["Resultado", nf(s.res, 1) + "%"]);
     if (e.k === "exc" && s.suelo) l.push(["Tipo de suelo", s.suelo]);
