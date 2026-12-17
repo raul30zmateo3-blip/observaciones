@@ -3,10 +3,14 @@ hojas TOPOGRAFIA, MECANICA DE SUELOS y ALCANTARILLADO, y los guarda en datos.jso
 
 Uso: python3 extraer.py archivo.xlsx datos.json
 """
+import base64
 import html
 import json
+import os
 import re
+import uuid
 import zipfile
+from urllib.parse import unquote
 import sys
 import warnings
 from datetime import datetime, date, time, timezone
@@ -43,12 +47,13 @@ def estado(v):
 
 
 def filas(wb, hoja, col_nombre):
+    """Filas con tramo; cada una lleva al final su número de fila en Excel (r[-1])."""
     ws = wb[hoja]
     out = []
-    for r in ws.iter_rows(min_row=3, values_only=True):
+    for i, r in enumerate(ws.iter_rows(min_row=3, values_only=True), start=3):
         nombre = txt(r[col_nombre]) if len(r) > col_nombre else ""
         if nombre and nombre != "- al -":
-            out.append(r)
+            out.append(tuple(r) + (i,))
     return out
 
 
@@ -120,6 +125,46 @@ def leer_dashboard(wb, hoja):
     return items
 
 
+def hipervinculos(entrada, hoja):
+    """{(columna, fila): (carpeta, archivo)} de los hipervínculos a PDF de una hoja."""
+    out = {}
+    with zipfile.ZipFile(entrada) as z:
+        wbx = z.read("xl/workbook.xml").decode("utf-8")
+        rels = z.read("xl/_rels/workbook.xml.rels").decode("utf-8")
+        m = re.search(r'<sheet name="%s" sheetId="\d+" r:id="(rId\d+)"' % re.escape(html.escape(hoja, quote=True)), wbx)
+        if not m:
+            return out
+        destino = re.search(r'Id="%s"[^>]*Target="([^"]+)"' % m.group(1), rels).group(1).split("/")[-1]
+        xml = z.read("xl/worksheets/" + destino).decode("utf-8")
+        try:
+            srels = z.read("xl/worksheets/_rels/%s.rels" % destino).decode("utf-8")
+        except KeyError:
+            return out
+        tg = dict(re.findall(r'Id="(rId\d+)"[^>]*Target="([^"]+)"', srels))
+        for col, fila, rid in re.findall(r'<hyperlink ref="([A-Z]+)(\d+)" r:id="(rId\d+)"', xml):
+            t = unquote(html.unescape(tg.get(rid, "")))
+            if t.lower().endswith(".pdf"):
+                partes = t.replace("\\", "/").split("/")
+                out[(col, int(fila))] = (partes[-2] if len(partes) > 1 else "", partes[-1])
+    return out
+
+
+def enlace_pdf(compartida):
+    """Plantilla del enlace que abre un PDF de la carpeta compartida en el visor de OneDrive ({id} = id del archivo)."""
+    m = re.match(r"https://1drv\.ms/f/c/([0-9a-fA-F]+)/([A-Za-z0-9_-]+)", compartida or "")
+    if not m:
+        return ""
+    cid, token = m.group(1).upper(), m.group(2)
+    try:
+        b = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+        carpeta = uuid.UUID(bytes_le=b[2:18]).hex
+    except Exception:
+        return ""
+    redeem = base64.b64encode(compartida.encode()).decode().rstrip("=")
+    return (f"https://onedrive.live.com/?ls=true&redeem={redeem}&cid={cid}&id={cid}%21s{{id}}"
+            f"&parId={cid}%21s{carpeta}&o=OneUp")
+
+
 def carpeta_compartida(entrada):
     """Enlace público (1drv.ms) de la carpeta de protocolos, tomado de los hipervínculos de las hojas."""
     try:
@@ -173,17 +218,52 @@ def main(entrada, salida):
             "obs_ms": " ".join(x for x in (txt(m[25]), txt(m[36])) if x),
             "obs_alc": txt(a[11]),
         })
+    # Enlace directo al PDF de cada protocolo (solo carpeta compartida REDES, con su id en pdf_ids.tsv)
+    compartida = carpeta_compartida(entrada)
+    ids = {}
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_ids.tsv"), encoding="utf-8") as f:
+            for linea in f:
+                partes = linea.rstrip("\n").split("\t")
+                if len(partes) == 2 and re.fullmatch(r"[0-9a-f]{32}", partes[1]):
+                    ids[partes[0].lower()] = partes[1]
+    except FileNotFoundError:
+        pass
+    HL = {"ms": hipervinculos(entrada, "MECANICA DE SUELOS"), "alc": hipervinculos(entrada, "ALCANTARILLADO")}
+    COLS = {"exc": ("ms", "AO", M), "den": ("ms", "AP", M), "rel": ("ms", "AQ", M),
+            "ins": ("alc", "AG", A), "pza": ("alc", "AH", A), "pzt": ("alc", "AI", A), "des": ("alc", "AJ", A)}
+    faltan, con_pdf = set(), 0
+    for i, tr in enumerate(tramos):
+        for k, s in tr["et"].items():
+            if not s.get("p"):
+                continue
+            if k == "trazo":
+                ref = ("REDES", s["p"] + ".pdf")
+            else:
+                hoja, col, filas_h = COLS[k]
+                ref = HL[hoja].get((col, filas_h[i][-1]))
+            if not ref or ref[0].upper() != "REDES":
+                continue
+            pid = ids.get(ref[1].lower())
+            if pid:
+                s["u"] = pid
+                con_pdf += 1
+            else:
+                faltan.add(ref[1])
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_faltantes.txt"), "w", encoding="utf-8") as f:
+        f.write("".join(n + "\n" for n in sorted(faltan)))
     dashboards = {
         "topo": leer_dashboard(wb, "DASHBOARD TOPOGRAFÍA"),
         "ms": leer_dashboard(wb, "DASHBOARD MECANICA DE SUELOS"),
         "alc": leer_dashboard(wb, "DASHBOARD ALCANTARILLADO"),
     }
-    datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "carpeta_protocolos": carpeta_compartida(entrada),
+    datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "carpeta_protocolos": compartida, "pdf_url": enlace_pdf(compartida),
              "dashboards": dashboards, "tramos": tramos}
     contenido = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))  # si falla, no toca datos.json
     with open(salida, "w", encoding="utf-8") as f:
         f.write(contenido)
     print("OK", len(tramos), "tramos")
+    print(f"PDF enlazados: {con_pdf}; PDF de REDES sin id en pdf_ids.tsv: {len(faltan)} (ver pdf_faltantes.txt)")
 
 
 if __name__ == "__main__":

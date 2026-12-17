@@ -512,13 +512,12 @@ function abrirTramoPorNombre(nombre) {
   const t = TRAMOS.find((x) => x.tramo === String(nombre).trim());
   if (t) detalle(t);
 }
-// Protocolo con enlace a la carpeta compartida de OneDrive; al hacer clic copia el N° para buscar el PDF.
-function protocolo(p) {
-  const url = DATOS && DATOS.carpeta_protocolos;
-  if (!url) return p;
-  const a = el("a", { href: url, target: "_blank", rel: "noopener", title: "Abre la carpeta de protocolos y copia «" + p + "» para buscar el PDF",
-    style: "color:var(--accent)", onclick: () => { try { navigator.clipboard.writeText(p); } catch (e) {} } }, p + " 📂");
-  return a;
+// Protocolo con enlace directo a su PDF en la carpeta compartida de OneDrive (si se encontró el archivo).
+function protocolo(p, id) {
+  const base = DATOS && DATOS.pdf_url;
+  if (!base || !id) return p;
+  return el("a", { href: base.replace("{id}", id), target: "_blank", rel: "noopener", title: "Abrir el PDF del protocolo " + p,
+    style: "color:var(--accent)" }, p + " 📄");
 }
 function detalle(t) {
   const m = $("modal-cuerpo"); m.replaceChildren();
@@ -530,7 +529,7 @@ function detalle(t) {
   if (obsTxt) m.append(el("div", { class: "callout bad", style: "cursor:default" }, "Observación: " + obsTxt));
   m.append(el("div", { class: "etapas" }, ETAPAS.map((e) => {
     const s = t.et[e.k];
-    const l = [["Fecha", fecha(s.f)], ["Protocolo", s.p ? protocolo(s.p) : "—"], ["Valorización", s.v ? mes(s.v) : "—"]];
+    const l = [["Fecha", fecha(s.f)], ["Protocolo", s.p ? protocolo(s.p, s.u) : "—"], ["Valorización", s.v ? mes(s.v) : "—"]];
     if (s.lib) l.push(["Liberado / firma", s.lib]);
     if (e.k === "den" && s.res != null) l.push(["Resultado", nf(s.res, 1) + "%"]);
     if (e.k === "exc" && s.suelo) l.push(["Tipo de suelo", s.suelo]);
