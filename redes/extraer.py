@@ -258,20 +258,27 @@ def main(entrada, salida):
         for k, s in tr["et"].items():
             if not s.get("p"):
                 continue
-            if k == "trazo":
-                ref = ("REDES", s["p"] + ".pdf")
-            else:
+            # 1) el hipervínculo de la celda "VER PROTOCOLO" del Excel; 2) si no hay o no se encuentra,
+            #    el N° de protocolo + ".pdf" en la carpeta de esa etapa
+            refs = []
+            if k != "trazo":
                 hoja, col, filas_h = COLS[k]
-                ref = HL[hoja].get((col, filas_h[i][-1]))
-            carpeta = ref[0].upper() if ref else ""
-            if carpeta not in carpetas or not carpetas[carpeta][1]:
-                continue
-            pid = buscar(carpeta, ref[1])
-            if pid:
-                s["u"] = carpetas[carpeta][0] + ":" + pid
-                con_pdf += 1
-            else:
-                faltan.add(carpeta + "/" + ref[1])
+                r = HL[hoja].get((col, filas_h[i][-1]))
+                if r:
+                    refs.append((r[0].upper(), r[1]))
+            nombre = re.sub(r'[\\/:*?"<>|]', "", s["p"]).strip() + ".pdf"
+            refs.append(("DENSIDAD Y RELLENO" if k in ("den", "rel") else "REDES", nombre))
+            pid = None
+            for carpeta, archivo in refs:
+                if carpeta in carpetas and carpetas[carpeta][1]:
+                    pid = buscar(carpeta, archivo)
+                    if pid:
+                        s["u"] = carpetas[carpeta][0] + ":" + pid
+                        con_pdf += 1
+                        break
+            if not pid:
+                carpeta, archivo = next(((c, a) for c, a in refs if c in carpetas), refs[-1])
+                faltan.add(carpeta + "/" + archivo)
     with open(os.path.join(aqui, "pdf_faltantes.txt"), "w", encoding="utf-8") as f:
         f.write("".join(n + "\n" for n in sorted(faltan)))
     pdf_url = {clave: enlace_pdf(enl) for clave, enl, _ in carpetas.values() if enlace_pdf(enl)}
