@@ -90,11 +90,15 @@ class _Bloques:
     """Arma títulos, párrafos, alertas y tablas a partir de filas (lista de (columna, valor))."""
 
     def __init__(self):
-        self.items, self.tabla = [], None
+        self.items, self.tabla, self.ultima = [], None, None
 
     def cerrar(self):
         if self.tabla and self.tabla["filas"]:
             self.items.append(self.tabla)
+            if not (self.ultima and self.tabla["cab"] is self.ultima["cab"]):  # una tabla con encabezado propio lo reemplaza
+                self.ultima = None
+        elif self.tabla:
+            self.ultima = self.tabla  # encabezado sin filas: sus datos vienen bajo los subtítulos siguientes
         self.tabla = None
 
     def fila(self, celdas):
@@ -115,7 +119,7 @@ class _Bloques:
             else:
                 items.append({"k": "h", "t": v0})
             return
-        if isinstance(v0, str) and v0.startswith("Filtro estado de tramo"):
+        if isinstance(v0, str) and v0.startswith("Filtro estado"):
             if self.tabla is not None:
                 self.tabla["filtro"] = " ".join(str(v) for _, v in celdas[1:])
             return
@@ -126,7 +130,13 @@ class _Bloques:
         if self.tabla is None:
             if all(isinstance(v, str) for _, v in celdas):
                 self.tabla = {"k": "tabla", "cols": [j for j, _ in celdas], "cab": [v for _, v in celdas], "filas": []}
-            return
+                return
+            # filas de datos bajo un subtítulo, sin encabezado propio (p. ej. MEDIAS CAÑAS / DADOS DE ANCLAJE
+            # en DASHBOARD BUZONES): usan el último encabezado que quedó sin filas, si caen en sus mismas columnas
+            u = self.ultima
+            if not (u and items and items[-1]["k"] == "h" and set(j for j, _ in celdas) <= set(u["cols"])):
+                return
+            self.tabla = {"k": "tabla", "cols": u["cols"], "cab": u["cab"], "filas": []}
         fila = dict(celdas)
         self.tabla["filas"].append([fila.get(j) for j in self.tabla["cols"]])
 
@@ -236,6 +246,48 @@ def carpeta_compartida(entrada):
     return ""
 
 
+def leer_buzones(wb):
+    """Buzones de la hoja DATA BUZONES que tienen ESTADO DE BUZON (proyectada, rehabilitada, adicional, existente, peritaje)."""
+    if "DATA BUZONES" not in wb.sheetnames:
+        return []
+    out = []
+    for r in wb["DATA BUZONES"].iter_rows(min_row=3, values_only=True):
+        r = tuple(r) + (None,) * max(0, 66 - len(r))
+        bz, est_bz = txt(r[0]), txt(r[8]).upper()
+        if not bz or bz == "-" or not est_bz or est_bz == "0":
+            continue
+        e = lambda c, cf=None, cp=None, cv=None: {k: v for k, v in (("e", estado(r[c])), ("f", fecha(r[cf]) if cf is not None else ""),
+                                                                     ("p", txt(r[cp]) if cp is not None else ""),
+                                                                     ("v", fecha(r[cv]) if cv is not None else "")) if v}
+        et = {
+            "topo": e(15, 16, 17),
+            "suelo": e(18, 19),
+            "exc": e(25, 26, 23, 24),
+            "sol": e(27, 28), "losa": e(29, 30), "cuerpo": e(31, 32), "techo": e(33, 34), "torta": e(35, 36),
+            "tapa": e(37, 38, 42, 44), "solaq": e(39, 40),
+            "mc": e(45, 46, 48, 49),
+            "dado": e(50, 53, 57, 59),
+        }
+        if num(r[47]):
+            et["mc"]["n"] = num(r[47])
+        dp, d1, d2 = num(r[51]), num(r[52]) or 0, num(r[54]) or 0
+        if dp or d1 or d2:
+            et["dado"]["n"] = round(d1 + d2, 3)
+            if dp:
+                et["dado"]["proy"] = dp
+        if txt(r[60]) or txt(r[62]):
+            et["dem"] = e(60, 61, 62)
+        out.append({
+            "bz": bz, "frente": txt(r[1]), "sector": txt(r[2]), "cuadrante": txt(r[3]), "estado": est_bz,
+            "ct": num(r[12]), "cf": num(r[13]), "alt": num(r[14]),
+            "terreno": txt(r[20]).upper(), "h_exc": num(r[21]), "cod": txt(r[22]),
+            "caida": txt(r[41]).replace("\xa0", "").strip(),
+            "obs": " · ".join(x for x in (txt(r[5]) if txt(r[5]).lower() != "ok" else "", txt(r[43])) if x),
+            "et": et,
+        })
+    return out
+
+
 def main(entrada, salida):
     wb = openpyxl.load_workbook(entrada, data_only=True, read_only=True)
     T = filas(wb, "TOPOGRAFIA", 0)
@@ -341,12 +393,16 @@ def main(entrada, salida):
         "ms": leer_dashboard(wb, "DASHBOARD MECANICA DE SUELOS"),
         "alc": leer_dashboard(wb, "DASHBOARD ALCANTARILLADO"),
     }
+    if "DASHBOARD BUZONES" in wb.sheetnames:
+        dashboards["bz"] = leer_dashboard(wb, "DASHBOARD BUZONES")
+    buzones = leer_buzones(wb)
     datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "carpeta_protocolos": compartida, "pdf_url": pdf_url,
-             "dashboards": dashboards, "tramos": tramos}
+             "dashboards": dashboards, "tramos": tramos, "buzones": buzones}
     contenido = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))  # si falla, no toca datos.json
     with open(salida, "w", encoding="utf-8") as f:
         f.write(contenido)
     print("OK", len(tramos), "tramos")
+    print("Buzones:", len(buzones))
     print(f"PDF enlazados: {con_pdf}; PDF sin id en pdf_ids.tsv / pdf_ids_dyr.tsv: {len(faltan)} (ver pdf_faltantes.txt)")
 
 

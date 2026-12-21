@@ -10,12 +10,12 @@
     --bg: #f5f6f8; --panel: #ffffff; --fg: #1d2430; --muted: #5f6b7a; --line: #e3e7ec;
     --ok: #2e8540; --okbg: #e3f2e6; --bad: #c0392b; --badbg: #fbe7e4; --warn: #b7791f; --warnbg: #fdf3dc;
     --pend: #d5dbe3; --accent: #2f6fb0; --accentbg: #e6eff8; --infobg: #e8f0fa;
-    --topo: #2f6fb0; --ms: #9a6331; --alc: #1f8a8a;
+    --topo: #2f6fb0; --ms: #9a6331; --alc: #1f8a8a; --bz: #7a4fa8;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #14181e; --panel: #1c222a; --fg: #e8edf3; --muted: #9aa6b4; --line: #2c343e;
       --ok: #5cbf72; --okbg: #1f3326; --bad: #ec6b5e; --badbg: #3a2220; --warn: #e0a640; --warnbg: #3a3020;
-      --pend: #3a434f; --accent: #5b9bd9; --accentbg: #1e2d3d; --infobg: #1e2d3d; --topo: #5b9bd9; --ms: #c99260; --alc: #4fc0c0; }
+      --pend: #3a434f; --accent: #5b9bd9; --accentbg: #1e2d3d; --infobg: #1e2d3d; --topo: #5b9bd9; --ms: #c99260; --alc: #4fc0c0; --bz: #b08ee0; }
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -34,6 +34,8 @@
   .tab[data-tab=topo][aria-selected=true] { border-bottom-color: var(--topo); }
   .tab[data-tab=ms][aria-selected=true] { border-bottom-color: var(--ms); }
   .tab[data-tab=alc][aria-selected=true] { border-bottom-color: var(--alc); }
+  .tab[data-tab=bz][aria-selected=true] { border-bottom-color: var(--bz); }
+  .chips-bz { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
   .grid { display: grid; gap: 12px; }
   .cols3 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; margin-bottom: 12px; scroll-margin-top: 60px; }
@@ -105,7 +107,7 @@
 <body>
 <div class="wrap">
   <h1>Control de Redes de Alcantarillado – Pasco</h1>
-  <p class="sub">Topografía · Mecánica de Suelos · Alcantarillado</p>
+  <p class="sub">Topografía · Mecánica de Suelos · Alcantarillado · Buzones</p>
   <div class="estado"><span id="estado">Cargando datos…</span><button class="btn" id="recargar" type="button">⟳ Actualizar</button></div>
 
   <div class="tabs" role="tablist">
@@ -113,6 +115,7 @@
     <button class="tab" role="tab" data-tab="topo">Topografía</button>
     <button class="tab" role="tab" data-tab="ms">Mecánica de suelos</button>
     <button class="tab" role="tab" data-tab="alc">Alcantarillado</button>
+    <button class="tab" role="tab" data-tab="bz">Buzones</button>
     <button class="tab" role="tab" data-tab="tramos">Buscar tramo</button>
   </div>
 
@@ -120,6 +123,7 @@
   <section id="tab-topo" style="--area:var(--topo)" hidden></section>
   <section id="tab-ms" style="--area:var(--ms)" hidden></section>
   <section id="tab-alc" style="--area:var(--alc)" hidden></section>
+  <section id="tab-bz" style="--area:var(--bz)" hidden></section>
 
   <section id="tab-tramos" hidden>
     <div class="card">
@@ -144,7 +148,7 @@
   </section>
 
   <footer>
-    Fuente: archivo «V. CONTROL REDES ALCANTARILLADO - PASCO.xlsx» (hojas DASHBOARD TOPOGRAFÍA, DASHBOARD MECANICA DE SUELOS, DASHBOARD ALCANTARILLADO y sus hojas de datos). Las cifras, criterios y alertas son los del propio Excel. La página se actualiza automáticamente a las 9:50 a. m. y 4:50 p. m.
+    Fuente: archivo «V. CONTROL REDES ALCANTARILLADO - PASCO.xlsx» (hojas DASHBOARD TOPOGRAFÍA, DASHBOARD MECANICA DE SUELOS, DASHBOARD ALCANTARILLADO, DASHBOARD BUZONES y sus hojas de datos). Las cifras, criterios y alertas son los del propio Excel. La página se actualiza automáticamente a las 9:50 a. m. y 4:50 p. m.
   </footer>
 </div>
 
@@ -155,6 +159,7 @@ const AREAS = {
   topo: { nombre: "Topografía", color: "var(--topo)" },
   ms: { nombre: "Mecánica de suelos", color: "var(--ms)" },
   alc: { nombre: "Alcantarillado", color: "var(--alc)" },
+  bz: { nombre: "Buzones", color: "var(--bz)" },
 };
 const ETAPAS = [
   { k: "trazo", nombre: "Trazo y replanteo", area: "topo" },
@@ -222,6 +227,7 @@ function tablaDash(t, opciones = {}) {
   const esMensual = cab[0] && /^mes$/i.test(cab[0]);
   if (esMensual) filas = filas.filter((f) => !esFecha(f[0]) || f[0] <= hoyMes);
   const colTramo = cab.findIndex((c) => /nombre tramo/i.test(c));
+  const colBz = colTramo >= 0 ? -1 : cab.findIndex((c) => /^buz[oó]n$/i.test(c));
   const LIM = 12;
   const tbody = el("tbody");
   let filtro = "", verTodo = filas.length <= LIM + 3;
@@ -233,10 +239,11 @@ function tablaDash(t, opciones = {}) {
     const vis = verTodo ? fs : fs.slice(0, LIM);
     for (const f of vis) {
       const primero = String(f[0] ?? "");
-      const tr = el("tr", { class: (/^(total|subtotal)/i.test(primero) ? "total " : "") + (colTramo >= 0 ? "click" : "") });
+      const tr = el("tr", { class: (/^(total|subtotal)/i.test(primero) ? "total " : "") + (colTramo >= 0 || colBz >= 0 ? "click" : "") });
       if (colTramo >= 0) tr.addEventListener("click", () => abrirTramoPorNombre(f[colTramo]));
+      else if (colBz >= 0) tr.addEventListener("click", () => abrirBuzon(f[colBz]));
       f.forEach((v, i) => {
-        const c = cab[i] || "";
+        const c = i > 0 && /^%/.test(primero) && !esPct(cab[i] || "") ? "%" : cab[i] || "";
         const num = typeof v === "number";
         const td = el("td", { class: num ? "n" : typeof v === "string" && v.length > 40 ? "largo" : esFecha(v) || (typeof v === "string" && v.length <= 16) ? "nw" : null });
         const txt = fmt(c, v);
@@ -259,8 +266,8 @@ function tablaDash(t, opciones = {}) {
   const partes = [];
   if (filas.length > LIM) {
     partes.push(el("div", { class: "tabla-tools" }, el("input", { type: "search", placeholder: "Filtrar esta tabla…", oninput: (e) => { filtro = e.target.value.trim(); verTodo = !!filtro || filas.length <= LIM + 3; mostrar(); } }), info,
-      colTramo >= 0 ? el("span", {}, "· clic en una fila para ver el tramo") : null));
-  } else if (colTramo >= 0) partes.push(el("div", { class: "tabla-tools" }, "Clic en una fila para ver el tramo"));
+      colTramo >= 0 || colBz >= 0 ? el("span", {}, `· clic en una fila para ver el ${colBz >= 0 ? "buzón" : "tramo"}`) : null));
+  } else if (colTramo >= 0 || colBz >= 0) partes.push(el("div", { class: "tabla-tools" }, `Clic en una fila para ver el ${colBz >= 0 ? "buzón" : "tramo"}`));
   partes.push(el("div", { class: "tablewrap", style: filas.length > 30 ? "max-height:520px" : null }, tabla));
   partes.push(btn);
   mostrar();
@@ -388,6 +395,14 @@ function pintarArea(area) {
       }
     }
   });
+  sec.querySelectorAll(".card").forEach((c) => {
+    if (c.children.length <= 1) { indice.querySelector(`a[href="#${c.id}"]`)?.remove(); c.remove(); }
+  });
+  if (area === "bz") {
+    const card = tarjetaBuscarBuzon();
+    indice.after(card);
+    indice.prepend(el("a", { href: "#" + card.id, onclick: (e) => { e.preventDefault(); irA(area, card.id); } }, "Buscar buzón"));
+  }
   if (area === "ms") {
     const card = tarjetaTerreno();
     indice.after(card);
@@ -433,6 +448,90 @@ function tarjetaTerreno() {
     el("h4", { style: "margin:14px 0 4px" }, "Por sector"),
     el("div", { class: "tabla-tools" }, "Clic en un sector para ver sus tramos"),
     tabla("Sector", sectores.map((s) => fila(s, TRAMOS.filter((t) => t.sector === s), false, verSector(s)))));
+}
+
+// ===== Buzones (hoja DATA BUZONES) =====
+const BZ_ETAPAS = [
+  { k: "topo", nombre: "Topografía" }, { k: "suelo", nombre: "Clasificación de suelo" }, { k: "exc", nombre: "Excavación" },
+  { k: "sol", nombre: "Solado" }, { k: "losa", nombre: "Losa" }, { k: "cuerpo", nombre: "Cuerpo" }, { k: "techo", nombre: "Techo" },
+  { k: "torta", nombre: "Torta" }, { k: "tapa", nombre: "Tapa" }, { k: "solaq", nombre: "Solaqueado" },
+  { k: "mc", nombre: "Media caña" }, { k: "dado", nombre: "Dados de anclaje" }, { k: "dem", nombre: "Demolición" },
+];
+const BZ_PUNTOS = BZ_ETAPAS.filter((e) => e.k !== "dem");
+const norm = (s) => String(s ?? "").trim().toUpperCase();
+let BUZONES = [], BZ_MAP = new Map();
+const extremos = (t) => t.tramo.split(/\s+al\s+/i).map(norm);
+const tramosDeBuzon = (b) => TRAMOS.filter((t) => extremos(t).includes(norm(b.bz)));
+const estBz = (b, k) => (b.et[k] ? b.et[k].e : "SIN APROBAR");
+function abrirBuzon(nombre) { const b = BZ_MAP.get(norm(nombre)); if (b) detalleBuzon(b); }
+function botonBuzon(nombre) {
+  const b = BZ_MAP.get(norm(nombre));
+  return b ? el("button", { class: "btn", type: "button", onclick: () => detalleBuzon(b) }, "🔘 " + b.bz + " ▸")
+    : el("span", { class: "chip pend", title: "No está en DATA BUZONES" }, nombre);
+}
+function tarjetaBuscarBuzon() {
+  const sel = (id, etq) => el("label", {}, etq, el("select", { id }, el("option", { value: "" }, "Todos")));
+  const card = el("div", { class: "card", id: "bz-buscar-buzon", style: "border-top:4px solid var(--area)" },
+    el("h3", {}, "BUSCAR BUZÓN"),
+    el("p", { class: "p" }, "Estado de cada buzón en sus etapas (hoja DATA BUZONES). Haz clic en un buzón para ver fechas, protocolos y los tramos que llegan a él."),
+    el("div", { class: "filtros" }, el("label", {}, "Buscar", el("input", { type: "search", id: "b-buscar", placeholder: "Ej.: B-1366B" })),
+      sel("b-sector", "Sector"), sel("b-estado", "Estado de buzón"), sel("b-terreno", "Terreno"),
+      el("label", {}, "Avance", el("select", { id: "b-avance" }, el("option", { value: "" }, "Todos"), el("option", { value: "completo" }, "Tapa aprobada"),
+        el("option", { value: "pendiente" }, "Tapa sin aprobar"), el("option", { value: "observado" }, "Con observación")))),
+    el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--ok)" }), "Aprobado"), el("span", {}, el("i", { style: "background:var(--bad)" }), "Observado"),
+      el("span", {}, el("i", { style: "background:var(--pend)" }), "Sin aprobar"), el("span", {}, "Orden: " + BZ_PUNTOS.map((e) => e.nombre.toLowerCase()).join(" · "))),
+    el("p", { class: "p", id: "b-info" }),
+    el("div", { class: "tablewrap", style: "max-height:60vh" }, el("table", {}, el("thead", {}, el("tr", {}, ["Buzón", "Sector", "Cuad.", "Estado", "Terreno", "Altura (m)", "Etapas", "Aprob."].map((c, i) => el("th", { class: i === 5 || i === 7 ? "n" : null }, c)))),
+      el("tbody", { id: "b-tabla" }))));
+  const q = (id) => card.querySelector("#" + id);
+  const opciones = (id, vals) => { for (const v of vals) q(id).add(new Option(v || "(sin dato)", v)); };
+  opciones("b-sector", [...new Set(BUZONES.map((b) => b.sector))].filter(Boolean).sort(orden));
+  opciones("b-estado", [...new Set(BUZONES.map((b) => b.estado))].sort(orden));
+  opciones("b-terreno", [...new Set(BUZONES.map((b) => b.terreno))].sort(orden));
+  const filtrar = () => {
+    const tx = norm(q("b-buscar").value), s = q("b-sector").value, es = q("b-estado").value, te = q("b-terreno").value, av = q("b-avance").value;
+    const lista = BUZONES.filter((b) => (!tx || norm(b.bz).includes(tx)) && (!s || b.sector === s) && (!es || b.estado === es) &&
+      (q("b-terreno").selectedIndex === 0 || b.terreno === te) &&
+      (!av || (av === "completo" && estBz(b, "tapa") === "APROBADO") || (av === "pendiente" && estBz(b, "tapa") !== "APROBADO") ||
+        (av === "observado" && (!!b.obs || BZ_ETAPAS.some((e) => estBz(b, e.k) === "OBSERVADO")))));
+    const tb = q("b-tabla"); tb.replaceChildren();
+    for (const b of lista) {
+      const n = BZ_PUNTOS.filter((e) => estBz(b, e.k) === "APROBADO").length;
+      tb.append(el("tr", { class: "click", onclick: () => detalleBuzon(b) }, el("td", { class: "nw" }, b.bz), el("td", {}, b.sector), el("td", {}, b.cuadrante),
+        el("td", {}, b.estado.charAt(0) + b.estado.slice(1).toLowerCase()), el("td", {}, b.terreno), el("td", { class: "n" }, b.alt != null ? nf(b.alt, 2) : ""),
+        el("td", {}, el("div", { class: "dots" }, BZ_PUNTOS.map((e) => el("span", { style: "background:" + colorE(estBz(b, e.k)), title: `${e.nombre}: ${estBz(b, e.k)}` })))),
+        el("td", { class: "n" }, `${n}/${BZ_PUNTOS.length}`)));
+    }
+    if (!lista.length) tb.append(el("tr", {}, el("td", { colspan: 8, class: "p" }, "No hay buzones con estos filtros.")));
+    const tn = lista.filter((b) => b.terreno === "TN").length, trr = lista.filter((b) => b.terreno === "TR").length;
+    q("b-info").textContent = `${lista.length} de ${BUZONES.length} buzones · TN ${tn} · TR ${trr}`;
+  };
+  ["b-sector", "b-estado", "b-terreno", "b-avance"].forEach((id) => q(id).addEventListener("change", filtrar));
+  q("b-buscar").addEventListener("input", filtrar);
+  filtrar();
+  return card;
+}
+function detalleBuzon(b) {
+  const m = $("modal-cuerpo"); m.replaceChildren();
+  const tramos = tramosDeBuzon(b);
+  m.append(el("button", { class: "btn cerrar", onclick: cerrar }, "✕ Cerrar"),
+    el("h3", {}, "Buzón " + b.bz),
+    el("p", { class: "p" }, `${b.estado} · Sector ${b.sector || "—"} · Cuadrante ${b.cuadrante || "—"} · Frente ${b.frente || "—"} · Cota tapa ${b.ct ?? "—"} · Cota fondo ${b.cf ?? "—"} · Altura ${b.alt ?? "—"} m · Terreno ${b.terreno || "—"} · H excavación ${b.h_exc ?? "—"} m${b.cod ? " (cód. " + b.cod + ")" : ""}${b.caida ? " · Caída especial: " + b.caida : ""}`));
+  if (b.obs) m.append(el("div", { class: "callout bad", style: "cursor:default" }, "Observación: " + b.obs));
+  m.append(el("div", { class: "p" }, el("b", {}, "Tramos que llegan a este buzón: "), tramos.length ? null : "ninguno en las hojas de tramos"),
+    el("div", { class: "chips-bz" }, tramos.map((t) => el("button", { class: "btn", type: "button", onclick: () => detalle(t) }, t.tramo + " ▸"))));
+  m.append(el("div", { class: "etapas" }, BZ_ETAPAS.filter((e) => e.k !== "dem" || b.et.dem).map((e) => {
+    const s = b.et[e.k] || { e: "SIN APROBAR" };
+    const l = [["Fecha", fecha(s.f)]];
+    if (s.p) l.push(["Protocolo", s.p]);
+    if (s.v) l.push(["Valorización", mes(s.v)]);
+    if (e.k === "mc" && s.n) l.push(["Cantidad", nf(s.n, 0)]);
+    if (e.k === "dado" && (s.n || s.proy)) l.push(["Ejecutados / proyectados", `${nf(s.n || 0, 0)} / ${s.proy != null ? nf(s.proy, 0) : "—"}`]);
+    const ce = s.e === "APROBADO" ? "ok" : s.e === "OBSERVADO" ? "bad" : "pend";
+    return el("div", { class: "etapa", style: "border-left:4px solid var(--bz)" }, el("h4", {}, e.nombre, el("span", { class: "chip " + ce }, s.e)),
+      l.map(([a, v]) => el("div", {}, a + ": ", el("b", { style: "color:var(--fg)" }, v))));
+  })));
+  $("modal").hidden = false;
 }
 
 // ===== Resumen =====
@@ -571,6 +670,7 @@ function detalle(t) {
     DATOS.carpeta_protocolos ? el("a", { class: "btn cerrar", style: "margin-right:8px;text-decoration:none", href: DATOS.carpeta_protocolos, target: "_blank", rel: "noopener" }, "📂 Carpeta de protocolos") : null,
     el("h3", {}, t.tramo),
     el("p", { class: "p" }, `N° ${t.n} · Sector ${t.sector} · Cuadrante ${t.cuadrante} · Frente ${t.frente || "—"} · ${t.tipo} · LH ${t.lh ?? "—"} m · LI ${t.li ?? "—"} m · ${t.material || ""} ${t.dn ? "DN " + t.dn : ""} · Altura prom. ${t.alt ?? "—"} m`));
+  if (BUZONES.length) m.append(el("div", { class: "chips-bz" }, el("span", { class: "p", style: "margin:0;align-self:center" }, "Buzones:"), extremos(t).map(botonBuzon)));
   const obsTxt = [t.topo_obs, t.obs_ms, t.obs_alc].filter(Boolean).join(" · ");
   if (obsTxt) m.append(el("div", { class: "callout bad", style: "cursor:default" }, "Observación: " + obsTxt));
   m.append(el("div", { class: "etapas" }, ETAPAS.map((e) => {
@@ -605,6 +705,8 @@ async function cargar() {
     if (!r.ok) throw new Error("datos.json respondió " + r.status);
     DATOS = await r.json();
     TRAMOS = DATOS.tramos || [];
+    BUZONES = DATOS.buzones || [];
+    BZ_MAP = new Map(BUZONES.map((b) => [norm(b.bz), b]));
     const f = new Date(DATOS.actualizado);
     $("estado").textContent = "Datos del Excel al " + f.toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" }) + ", " +
       f.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }) + " · se actualiza a las 9:50 a. m. y 4:50 p. m.";
