@@ -128,9 +128,10 @@
   <section id="tab-tramos" hidden>
     <div class="card">
       <h3>Buscar tramo</h3>
-      <p class="p">Estado de cada tramo en las 8 etapas, tomado de las hojas TOPOGRAFIA, MECANICA DE SUELOS y ALCANTARILLADO. Haz clic en un tramo para ver fechas y protocolos.</p>
+      <p class="p">Estado de cada tramo en las 8 etapas, tomado de las hojas TOPOGRAFIA, MECANICA DE SUELOS y ALCANTARILLADO. Busca por nombre de tramo o elige «Buzón» para ver los tramos que llegan a un buzón. Haz clic en un tramo para ver fechas y protocolos.</p>
       <div class="filtros">
-        <label>Buscar<input type="search" id="f-buscar" placeholder="Tramo o buzón, ej.: B-2593"></label>
+        <label>Buscar por<select id="f-modo"><option value="tramo">Tramo</option><option value="buzon">Buzón</option></select></label>
+        <label>Buscar<input type="search" id="f-buscar" placeholder="Tramo, ej.: B-1366B al BP-2748"></label>
         <label>Sector<select id="f-sector"><option value="">Todos</option></select></label>
         <label>Cuadrante<select id="f-cuad"><option value="">Todos</option></select></label>
         <label>Tipo de red<select id="f-tipo"><option value="">Todas</option></select></label>
@@ -140,6 +141,7 @@
       </div>
       <div class="legend"><span><i style="background:var(--ok)"></i>Aprobado</span><span><i style="background:var(--bad)"></i>Observado</span><span><i style="background:var(--pend)"></i>Sin aprobar</span>
         <span>Orden: trazo · excavación · densidad · relleno · instalación · PH zanja abierta · PH zanja tapada · desvío</span></div>
+      <div class="chips-bz" id="f-buzones" hidden></div>
       <p class="p" id="tramos-info"></p>
       <div class="tablewrap" style="max-height:70vh">
         <table><thead><tr><th>N°</th><th>Tramo</th><th>Sector</th><th>Cuad.</th><th>Tipo</th><th class="n">LH (m)</th><th class="n" title="Terreno normal (excavación)">TN (m)</th><th class="n" title="Terreno rocoso (excavación)">TR (m)</th><th>Etapas</th><th class="n">Aprob.</th></tr></thead><tbody id="tabla-tramos"></tbody></table>
@@ -624,7 +626,16 @@ const colorE = (e) => (e === "APROBADO" ? "var(--ok)" : e === "OBSERVADO" ? "var
 let FILTRADOS = [];
 function filtrarTramos() {
   const q = $("f-buscar").value.trim().toUpperCase(), s = $("f-sector").value, c = $("f-cuad").value, ti = $("f-tipo").value, av = $("f-avance").value;
-  FILTRADOS = TRAMOS.filter((t) => (!q || t.tramo.toUpperCase().includes(q)) && (!s || t.sector === s) && (!c || t.cuadrante === c) && (!ti || t.tipo === ti) &&
+  const porBz = $("f-modo").value === "buzon";
+  // Por buzón: buzones cuyo nombre contiene el texto (el exacto primero) y los tramos que empiezan o terminan en ellos
+  const bzs = porBz && q ? BUZONES.filter((b) => norm(b.bz).includes(q)).sort((a, b) => (norm(b.bz) === q) - (norm(a.bz) === q) || orden(a.bz, b.bz)) : [];
+  const exacto = bzs.find((b) => norm(b.bz) === q);
+  const nombresBz = new Set((exacto ? [exacto] : bzs).map((b) => norm(b.bz)));
+  const coincide = (t) => !q || (porBz ? extremos(t).some((x) => nombresBz.has(x)) : t.tramo.toUpperCase().includes(q));
+  const caja = $("f-buzones"); caja.replaceChildren(); caja.hidden = !(porBz && q);
+  if (porBz && q) caja.append(...[el("span", { class: "p", style: "margin:0;align-self:center" }, bzs.length ? (exacto ? "Buzón:" : `Buzones que coinciden (${bzs.length}):`) : "Ningún buzón coincide con ese texto."),
+    (exacto ? [exacto] : bzs.slice(0, 30)).map((b) => botonBuzon(b.bz)), !exacto && bzs.length > 30 ? el("span", { class: "p", style: "margin:0;align-self:center" }, "… escribe más del nombre") : null].flat().filter(Boolean));
+  FILTRADOS = TRAMOS.filter((t) => coincide(t) && (!s || t.sector === s) && (!c || t.cuadrante === c) && (!ti || t.tipo === ti) &&
     (!av || (av === "completo" && ETAPAS.slice(0, 7).every((e) => est(t, e.k) === "APROBADO")) || (av === "pendiente" && ETAPAS.slice(0, 7).some((e) => est(t, e.k) !== "APROBADO")) || (av === "observado" && tieneObs(t))));
   const tb = $("tabla-tramos"); tb.replaceChildren();
   for (const t of FILTRADOS) {
@@ -642,6 +653,7 @@ function filtrarTramos() {
 }
 ["f-sector", "f-cuad", "f-tipo", "f-avance"].forEach((id) => $(id).addEventListener("change", () => { if (id === "f-sector") actualizarCuadrantes(); filtrarTramos(); }));
 $("f-buscar").addEventListener("input", filtrarTramos);
+$("f-modo").addEventListener("change", () => { $("f-buscar").placeholder = $("f-modo").value === "buzon" ? "Buzón, ej.: B-1366B" : "Tramo, ej.: B-1366B al BP-2748"; filtrarTramos(); $("f-buscar").focus(); });
 $("limpiar").addEventListener("click", () => { ["f-sector", "f-cuad", "f-tipo", "f-avance"].forEach((id) => ($(id).value = "")); $("f-buscar").value = ""; actualizarCuadrantes(); filtrarTramos(); });
 $("csv").addEventListener("click", () => {
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
