@@ -138,7 +138,7 @@
         <span>Orden: trazo · excavación · densidad · relleno · instalación · PH zanja abierta · PH zanja tapada · desvío</span></div>
       <p class="p" id="tramos-info"></p>
       <div class="tablewrap" style="max-height:70vh">
-        <table><thead><tr><th>N°</th><th>Tramo</th><th>Sector</th><th>Cuad.</th><th>Tipo</th><th class="n">LH (m)</th><th>Etapas</th><th class="n">Aprob.</th></tr></thead><tbody id="tabla-tramos"></tbody></table>
+        <table><thead><tr><th>N°</th><th>Tramo</th><th>Sector</th><th>Cuad.</th><th>Tipo</th><th class="n">LH (m)</th><th class="n" title="Terreno normal (excavación)">TN (m)</th><th class="n" title="Terreno rocoso (excavación)">TR (m)</th><th>Etapas</th><th class="n">Aprob.</th></tr></thead><tbody id="tabla-tramos"></tbody></table>
       </div>
     </div>
   </section>
@@ -388,10 +388,51 @@ function pintarArea(area) {
       }
     }
   });
+  if (area === "ms") {
+    const card = tarjetaTerreno();
+    indice.after(card);
+    indice.prepend(el("a", { href: "#" + card.id, onclick: (e) => { e.preventDefault(); irA(area, card.id); } }, "Metros por tipo de terreno"));
+  }
   sec.querySelectorAll(".callout[data-destino]").forEach((c) => {
     const id = destinos[c.dataset.destino];
     if (id) c.addEventListener("click", () => irA(area, id)); else c.querySelector(".ir")?.remove();
   });
+}
+
+// ===== Metros por tipo de terreno (TN / TR de la hoja MECANICA DE SUELOS) =====
+function metrosTerreno(lista) {
+  const r = { tn: 0, tr: 0, n: lista.length };
+  for (const t of lista) { r.tn += t.et.exc.tn || 0; r.tr += t.et.exc.tr || 0; }
+  return r;
+}
+function tarjetaTerreno() {
+  const pct = (m) => (m.tn + m.tr ? m.tr / (m.tn + m.tr) : 0);
+  const fila = (nombre, lista, total, onclick) => {
+    const m = metrosTerreno(lista);
+    return el("tr", { class: (total ? "total " : "") + (onclick ? "click" : ""), onclick },
+      el("td", {}, nombre), el("td", { class: "n" }, m.n), el("td", { class: "n" }, nf(m.tn, 2)), el("td", { class: "n" }, nf(m.tr, 2)),
+      el("td", { class: "n" }, nf(m.tn + m.tr, 2)), el("td", { class: "n" }, nf(pct(m) * 100, 1) + "%"));
+  };
+  const tabla = (titulo, grupos) => el("div", { class: "tablewrap" }, el("table", {},
+    el("thead", {}, el("tr", {}, el("th", {}, titulo), el("th", { class: "n" }, "Tramos"), el("th", { class: "n" }, "Terreno normal (m)"),
+      el("th", { class: "n" }, "Terreno rocoso (m)"), el("th", { class: "n" }, "Total (m)"), el("th", { class: "n" }, "% rocoso"))),
+    el("tbody", {}, grupos, fila("Total", TRAMOS, true))));
+  const tot = metrosTerreno(TRAMOS), apr = metrosTerreno(TRAMOS.filter((t) => t.et.exc.e === "APROBADO"));
+  const kpi = (l, v) => el("div", { class: "kpi" }, el("div", { class: "l" }, l), el("div", { class: "v" }, v));
+  const estados = [...new Set(TRAMOS.map((t) => t.et.exc.e))].sort(orden);
+  const sectores = [...new Set(TRAMOS.map((t) => t.sector))].filter(Boolean).sort(orden);
+  const verSector = (s) => () => { $("f-sector").value = s; actualizarCuadrantes(); filtrarTramos(); irA("tramos"); };
+  return el("div", { class: "card", id: "ms-metros-terreno", style: "border-top:4px solid var(--area)" },
+    el("h3", {}, "METROS POR TIPO DE TERRENO"),
+    el("p", { class: "p" }, "Longitud de excavación (LONG EXCA 1 y 2) según el tipo de suelo de cada tramo: TN = terreno normal, TR = terreno rocoso. Hoja MECANICA DE SUELOS."),
+    el("div", { class: "kpis" }, kpi("Terreno normal – todos los tramos (m)", nf(tot.tn, 2)), kpi("Terreno rocoso – todos los tramos (m)", nf(tot.tr, 2)),
+      kpi("Terreno normal – excavación aprobada (m)", nf(apr.tn, 2)), kpi("Terreno rocoso – excavación aprobada (m)", nf(apr.tr, 2)),
+      kpi("% rocoso (todos los tramos)", nf(pct(tot) * 100, 1) + "%")),
+    el("h4", { style: "margin:14px 0 4px" }, "Por estado de excavación"),
+    tabla("Estado", estados.map((e) => fila(el("span", { class: "chip " + (claseEstado(e) || "pend") }, e), TRAMOS.filter((t) => t.et.exc.e === e)))),
+    el("h4", { style: "margin:14px 0 4px" }, "Por sector"),
+    el("div", { class: "tabla-tools" }, "Clic en un sector para ver sus tramos"),
+    tabla("Sector", sectores.map((s) => fila(s, TRAMOS.filter((t) => t.sector === s), false, verSector(s)))));
 }
 
 // ===== Resumen =====
@@ -491,19 +532,22 @@ function filtrarTramos() {
     const n = ETAPAS.filter((e) => est(t, e.k) === "APROBADO").length;
     tb.append(el("tr", { class: "click", onclick: () => detalle(t) }, el("td", {}, t.n), el("td", {}, t.tramo), el("td", {}, t.sector), el("td", {}, t.cuadrante),
       el("td", {}, t.tipo ? t.tipo.charAt(0) + t.tipo.slice(1).toLowerCase() : ""), el("td", { class: "n" }, t.lh != null ? nf(t.lh, 2) : ""),
+      el("td", { class: "n" }, t.et.exc.tn ? nf(t.et.exc.tn, 2) : ""), el("td", { class: "n" }, t.et.exc.tr ? nf(t.et.exc.tr, 2) : ""),
       el("td", {}, el("div", { class: "dots" }, ETAPAS.map((e) => el("span", { style: "background:" + colorE(est(t, e.k)), title: `${e.nombre}: ${est(t, e.k)}` })))),
       el("td", { class: "n" }, `${n}/${ETAPAS.length}`)));
   }
-  if (!FILTRADOS.length) tb.append(el("tr", {}, el("td", { colspan: 8, class: "p" }, "No hay tramos con estos filtros.")));
-  $("tramos-info").textContent = `${FILTRADOS.length} de ${TRAMOS.length} tramos`;
+  if (!FILTRADOS.length) tb.append(el("tr", {}, el("td", { colspan: 10, class: "p" }, "No hay tramos con estos filtros.")));
+  const m = metrosTerreno(FILTRADOS);
+  $("tramos-info").textContent = `${FILTRADOS.length} de ${TRAMOS.length} tramos · Terreno normal: ${nf(m.tn, 2)} m · Terreno rocoso: ${nf(m.tr, 2)} m` +
+    (m.tn + m.tr ? ` (${nf((m.tr / (m.tn + m.tr)) * 100, 1)}% rocoso)` : "");
 }
 ["f-sector", "f-cuad", "f-tipo", "f-avance"].forEach((id) => $(id).addEventListener("change", () => { if (id === "f-sector") actualizarCuadrantes(); filtrarTramos(); }));
 $("f-buscar").addEventListener("input", filtrarTramos);
 $("limpiar").addEventListener("click", () => { ["f-sector", "f-cuad", "f-tipo", "f-avance"].forEach((id) => ($(id).value = "")); $("f-buscar").value = ""; actualizarCuadrantes(); filtrarTramos(); });
 $("csv").addEventListener("click", () => {
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const cab = ["N", "Tramo", "Frente", "Sector", "Cuadrante", "Tipo", "LH", "LI", "DN", ...ETAPAS.flatMap((e) => [e.nombre + " estado", e.nombre + " fecha", e.nombre + " protocolo", e.nombre + " valorización"])];
-  const lin = FILTRADOS.map((t) => [t.n, t.tramo, t.frente, t.sector, t.cuadrante, t.tipo, t.lh, t.li, t.dn, ...ETAPAS.flatMap((e) => [t.et[e.k].e, t.et[e.k].f, t.et[e.k].p, t.et[e.k].v])].map(q).join(";"));
+  const cab = ["N", "Tramo", "Frente", "Sector", "Cuadrante", "Tipo", "LH", "LI", "DN", "Terreno normal (m)", "Terreno rocoso (m)", ...ETAPAS.flatMap((e) => [e.nombre + " estado", e.nombre + " fecha", e.nombre + " protocolo", e.nombre + " valorización"])];
+  const lin = FILTRADOS.map((t) => [t.n, t.tramo, t.frente, t.sector, t.cuadrante, t.tipo, t.lh, t.li, t.dn, t.et.exc.tn ?? "", t.et.exc.tr ?? "", ...ETAPAS.flatMap((e) => [t.et[e.k].e, t.et[e.k].f, t.et[e.k].p, t.et[e.k].v])].map(q).join(";"));
   const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + [cab.map(q).join(";"), ...lin].join("\r\n")], { type: "text/csv;charset=utf-8" })), download: "tramos_redes_alcantarillado.csv" });
   document.body.append(a); a.click(); a.remove();
 });
@@ -535,6 +579,8 @@ function detalle(t) {
     if (s.lib) l.push(["Liberado / firma", s.lib]);
     if (e.k === "den" && s.res != null) l.push(["Resultado", nf(s.res, 1) + "%"]);
     if (e.k === "exc" && s.suelo) l.push(["Tipo de suelo", s.suelo]);
+    if (e.k === "exc" && s.tn) l.push(["Terreno normal", nf(s.tn, 2) + " m"]);
+    if (e.k === "exc" && s.tr) l.push(["Terreno rocoso", nf(s.tr, 2) + " m"]);
     if ((e.k === "ins" || e.k === "des") && s.long != null) l.push(["Longitud", nf(s.long, 2) + " m"]);
     const ce = s.e === "APROBADO" ? "ok" : s.e === "OBSERVADO" ? "bad" : "pend";
     return el("div", { class: "etapa", style: "border-left:4px solid " + AREAS[e.area].color }, el("h4", {}, e.nombre, el("span", { class: "chip " + ce }, s.e)),

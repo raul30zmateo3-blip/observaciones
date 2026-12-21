@@ -46,6 +46,17 @@ def estado(v):
     return s if s else "SIN APROBAR"
 
 
+def terreno(m):
+    """Metros de excavación por tipo de terreno (MECANICA DE SUELOS): TIPO DE SUELO 1 / LONG EXCA 1 (I/J)
+    y TIPO DE SUELO 2 / LONG EXCA 2 (O/P). TN = terreno normal ("tn"), TR = terreno rocoso ("tr")."""
+    out = {}
+    for ct, cl in ((8, 9), (14, 15)):
+        tipo, lon = txt(m[ct]).upper(), num(m[cl])
+        if tipo in ("TN", "TR") and lon:
+            out[tipo.lower()] = round(out.get(tipo.lower(), 0) + lon, 3)
+    return out
+
+
 def filas(wb, hoja, col_nombre):
     """Filas con tramo; cada una lleva al final su número de fila en Excel (r[-1])."""
     ws = wb[hoja]
@@ -252,7 +263,8 @@ def main(entrada, salida):
             "et": {
                 "trazo": {"e": estado(t[8]), "f": fecha(t[9]), "p": txt(t[10]), "v": fecha(t[12]), "lib": txt(t[29]).upper()},
                 "exc": {"e": estado(m[20]), "f": fecha(m[21]), "p": txt(m[23]), "v": fecha(m[24]), "lib": txt(m[22]).upper(),
-                        "suelo": " + ".join(x for x in (txt(m[8]), txt(m[14])) if x), "h": num(m[12])},
+                        "suelo": " + ".join(x for x in (txt(m[8]), txt(m[14])) if x), "h": num(m[12]),
+                        **terreno(m)},
                 "den": {"e": estado(m[27]), "f": fecha(m[28]), "p": txt(m[31]), "v": fecha(m[32]), "res": num(m[29])},
                 "rel": {"e": estado(m[33]), "f": "", "p": txt(m[34]), "v": fecha(m[35])},
                 "ins": {"e": estado(a[12]), "f": fecha(a[13]), "p": txt(a[15]), "v": fecha(a[16]), "lib": txt(a[14]).upper(),
