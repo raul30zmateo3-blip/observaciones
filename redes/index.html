@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Control de Redes de Alcantarillado – Pasco</title>
-<meta name="description" content="Avance de Topografía, Mecánica de Suelos y Alcantarillado: dashboards, alertas y búsqueda por tramo.">
+<meta name="description" content="Avance de Topografía, Mecánica de Suelos, Alcantarillado, Buzones y Conexiones Domiciliarias: dashboards, alertas y búsqueda por tramo y por lote.">
 <style>
   :root {
     --bg: #f5f6f8; --panel: #ffffff; --fg: #1d2430; --muted: #5f6b7a; --line: #e3e7ec;
     --ok: #2e8540; --okbg: #e3f2e6; --bad: #c0392b; --badbg: #fbe7e4; --warn: #b7791f; --warnbg: #fdf3dc;
     --pend: #d5dbe3; --accent: #2f6fb0; --accentbg: #e6eff8; --infobg: #e8f0fa;
-    --topo: #2f6fb0; --ms: #9a6331; --alc: #1f8a8a; --bz: #7a4fa8;
+    --topo: #2f6fb0; --ms: #9a6331; --alc: #1f8a8a; --bz: #7a4fa8; --dom: #b4466e;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #14181e; --panel: #1c222a; --fg: #e8edf3; --muted: #9aa6b4; --line: #2c343e;
       --ok: #5cbf72; --okbg: #1f3326; --bad: #ec6b5e; --badbg: #3a2220; --warn: #e0a640; --warnbg: #3a3020;
-      --pend: #3a434f; --accent: #5b9bd9; --accentbg: #1e2d3d; --infobg: #1e2d3d; --topo: #5b9bd9; --ms: #c99260; --alc: #4fc0c0; --bz: #b08ee0; }
+      --pend: #3a434f; --accent: #5b9bd9; --accentbg: #1e2d3d; --infobg: #1e2d3d; --topo: #5b9bd9; --ms: #c99260; --alc: #4fc0c0; --bz: #b08ee0; --dom: #e3829f; }
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -35,6 +35,11 @@
   .tab[data-tab=ms][aria-selected=true] { border-bottom-color: var(--ms); }
   .tab[data-tab=alc][aria-selected=true] { border-bottom-color: var(--alc); }
   .tab[data-tab=bz][aria-selected=true] { border-bottom-color: var(--bz); }
+  .tab[data-tab=dom][aria-selected=true] { border-bottom-color: var(--dom); }
+  .kpi .s { font-size: .74rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+  .seg button { border: none; background: var(--panel); color: var(--muted); padding: 6px 14px; cursor: pointer; font-weight: 600; }
+  .seg button[aria-pressed=true] { background: var(--area, var(--accent)); color: #fff; }
   .chips-bz { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
   .grid { display: grid; gap: 12px; }
   .cols3 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
@@ -107,7 +112,7 @@
 <body>
 <div class="wrap">
   <h1>Control de Redes de Alcantarillado – Pasco</h1>
-  <p class="sub">Topografía · Mecánica de Suelos · Alcantarillado · Buzones</p>
+  <p class="sub">Topografía · Mecánica de Suelos · Alcantarillado · Buzones · Domiciliarias</p>
   <div class="estado"><span id="estado">Cargando datos…</span><button class="btn" id="recargar" type="button">⟳ Actualizar</button></div>
 
   <div class="tabs" role="tablist">
@@ -116,6 +121,7 @@
     <button class="tab" role="tab" data-tab="ms">Mecánica de suelos</button>
     <button class="tab" role="tab" data-tab="alc">Alcantarillado</button>
     <button class="tab" role="tab" data-tab="bz">Buzones</button>
+    <button class="tab" role="tab" data-tab="dom">Domiciliarias</button>
     <button class="tab" role="tab" data-tab="tramos">Buscar tramo</button>
   </div>
 
@@ -124,6 +130,7 @@
   <section id="tab-ms" style="--area:var(--ms)" hidden></section>
   <section id="tab-alc" style="--area:var(--alc)" hidden></section>
   <section id="tab-bz" style="--area:var(--bz)" hidden></section>
+  <section id="tab-dom" style="--area:var(--dom)" hidden></section>
 
   <section id="tab-tramos" hidden>
     <div class="card">
@@ -144,13 +151,13 @@
       <div class="chips-bz" id="f-buzones" hidden></div>
       <p class="p" id="tramos-info"></p>
       <div class="tablewrap" style="max-height:70vh">
-        <table><thead><tr><th>N°</th><th>Tramo</th><th>Sector</th><th>Cuad.</th><th>Tipo</th><th class="n">LH (m)</th><th class="n" title="Terreno normal (excavación)">TN (m)</th><th class="n" title="Terreno rocoso (excavación)">TR (m)</th><th>Etapas</th><th class="n">Aprob.</th></tr></thead><tbody id="tabla-tramos"></tbody></table>
+        <table><thead><tr><th>N°</th><th>Tramo</th><th>Sector</th><th>Cuad.</th><th>Tipo</th><th class="n">LH (m)</th><th class="n" title="Terreno normal (excavación)">TN (m)</th><th class="n" title="Terreno rocoso (excavación)">TR (m)</th><th>Etapas</th><th class="n">Aprob.</th><th class="n" title="Conexiones domiciliarias de alcantarillado en este tramo">Domic.</th></tr></thead><tbody id="tabla-tramos"></tbody></table>
       </div>
     </div>
   </section>
 
   <footer>
-    Fuente: archivo «V. CONTROL REDES ALCANTARILLADO - PASCO.xlsx» (hojas DASHBOARD TOPOGRAFÍA, DASHBOARD MECANICA DE SUELOS, DASHBOARD ALCANTARILLADO, DASHBOARD BUZONES y sus hojas de datos). Las cifras, criterios y alertas son los del propio Excel. La página se actualiza automáticamente a las 9:50 a. m. y 4:50 p. m.
+    Fuente: archivo «V. CONTROL REDES ALCANTARILLADO - PASCO.xlsx» (hojas DASHBOARD TOPOGRAFÍA, DASHBOARD MECANICA DE SUELOS, DASHBOARD ALCANTARILLADO, DASHBOARD BUZONES y sus hojas de datos) y archivo «V. CONTROL DOMICILIARIAS - PASCO.xlsx» (hojas DASHBOARD ALCANTARILLADO, DOMICILIARIAS ALCANTARILLADO y DOMICILIARIAS AGUA). Las cifras, criterios y alertas son los del propio Excel. La página se actualiza automáticamente a las 9:50 a. m. y 4:50 p. m.
   </footer>
 </div>
 
@@ -536,6 +543,182 @@ function detalleBuzon(b) {
   $("modal").hidden = false;
 }
 
+// ===== Domiciliarias (Excel «V. CONTROL DOMICILIARIAS - PASCO») =====
+const DOM_ETAPAS = [{ k: "exc", nombre: "Excavación" }, { k: "ins", nombre: "Inst. caja y tubería" }, { k: "ph", nombre: "Prueba hidráulica" }];
+let DOM = null, DOM_POR_TRAMO = new Map(), DOM_LOTES = new Map();
+const claveTramo = (a, b) => norm(a) + "|" + norm(b);
+function prepararDom() {
+  DOM = DATOS.domiciliarias || null;
+  DOM_POR_TRAMO = new Map(); DOM_LOTES = new Map();
+  if (!DOM) return;
+  for (const [red, lista] of [["alc", DOM.alc || []], ["agua", DOM.agua || []]]) {
+    for (const c of lista) {
+      c.red = red;
+      c.et = c.et || {};
+      for (const e of DOM_ETAPAS) c.et[e.k] = Object.assign({ e: "PENDIENTE" }, c.et[e.k]);
+      const k = norm(c.lote);
+      if (!DOM_LOTES.has(k)) DOM_LOTES.set(k, []);
+      DOM_LOTES.get(k).push(c);
+      if (red === "alc" && c.ini && c.fin) {
+        const kt = claveTramo(c.ini, c.fin);
+        if (!DOM_POR_TRAMO.has(kt)) DOM_POR_TRAMO.set(kt, []);
+        DOM_POR_TRAMO.get(kt).push(c);
+      }
+    }
+  }
+}
+const conexionesDeTramo = (t) => (DOM ? DOM_POR_TRAMO.get(extremos(t).join("|")) || [] : []);
+const tramoDeConexion = (c) => (c.ini && c.fin ? TRAMOS.find((t) => extremos(t).join("|") === claveTramo(c.ini, c.fin)) : null);
+const capital = (s) => (s ? s.charAt(0) + s.slice(1).toLowerCase() : "");
+
+function kpisDom(items) {
+  return el("div", { class: "kpis" }, items.map((k) => el("div", { class: "kpi" }, el("div", { class: "l" }, k.l),
+    el("div", { class: "v" }, typeof k.v === "number" ? nf(k.v, 0) : "—"), k.s ? el("div", { class: "s" }, k.s) : null)));
+}
+
+function pintarDom() {
+  const sec = $("tab-dom"); sec.replaceChildren();
+  if (!DOM) { sec.append(el("p", { class: "p" }, "Todavía no hay datos del Excel de domiciliarias. Aparecerán en la próxima actualización.")); return; }
+  const items = DOM.dashboard || [];
+  const titulo = items.find((x) => x.k === "h" && /^DASHBOARD/i.test(x.t));
+  sec.append(el("div", { class: "titulo-area" }, el("h2", {}, titulo ? titulo.t : "Conexiones domiciliarias")));
+  const indice = el("div", { class: "indice" });
+  sec.append(indice);
+  const ancla = (id, t) => indice.append(el("a", { href: "#" + id, onclick: (e) => { e.preventDefault(); irA("dom", id); } }, t.length > 46 ? t.slice(0, 44) + "…" : t));
+  const buscar = tarjetaBuscarLote();
+  ancla(buscar.id, "Buscar conexión / lote");
+  let n = 0;
+  for (const it of items) {
+    if (it === titulo) continue;
+    if (it.k === "p" && /^Fuente/i.test(it.t)) { sec.append(el("p", { class: "p" }, it.t + " · Excel actualizado al " + fecha((DOM.actualizado || "").slice(0, 10)))); continue; }
+    if (it.k === "kpis") { sec.append(el("div", { class: "card" }, kpisDom(it.items))); continue; }
+    if (it.k === "kpi") { sec.append(el("div", { class: "card" }, kpisDom([it]))); continue; }
+    if (it.k === "h") { const id = "dom-s" + ++n; sec.append(el("div", { class: "seccion", id }, it.t)); ancla(id, it.t); continue; }
+    if (it.k === "p") { sec.append(el("p", { class: "p" }, it.t)); continue; }
+    if (it.k === "alerta") { sec.append(el("div", { class: "callout " + (it.t.startsWith("⚠") ? "bad" : "info"), style: "cursor:default" }, it.t)); continue; }
+    if (it.k === "tabla") { sec.append(el("div", { class: "card" }, ...tablaDash(it).filter(Boolean))); continue; }
+    if (it.k === "grupo") {
+      sec.append(el("div", { class: "grid cols3" }, it.bandas.map((b) => el("div", { class: "card", style: "border-top:4px solid var(--area)" },
+        b.map((x) => (x.k === "h" ? el("h3", {}, x.t) : x.k === "tabla" ? tablaDash(x).filter(Boolean) : x.k === "kpi" ? kpisDom([x]) : el("p", { class: "p" }, x.t)))))));
+    }
+  }
+  sec.append(el("div", { class: "seccion", id: "dom-lotes" }, "BUSCAR CONEXIÓN / LOTE"), buscar);
+}
+
+function tarjetaBuscarLote() {
+  let red = "alc";
+  const sel = (id, etq, todos = "Todos") => el("label", {}, etq, el("select", { id }, el("option", { value: "" }, todos)));
+  const seg = el("div", { class: "seg", role: "group" });
+  const card = el("div", { class: "card", id: "dom-buscar", style: "border-top:4px solid var(--area)" },
+    el("p", { class: "p" }, "Estado de cada conexión en sus etapas (hojas DOMICILIARIAS ALCANTARILLADO y DOMICILIARIAS AGUA). Haz clic en un lote para ver fechas, protocolos y su tramo."),
+    seg,
+    el("div", { class: "filtros" }, el("label", {}, "Buscar", el("input", { type: "search", id: "d-buscar", placeholder: "Lote, calle o buzón" })),
+      sel("d-sector", "Sector"), sel("d-cuad", "Cuadrante"), sel("d-ccon", "Condición conexión", "Todas"), sel("d-terreno", "Terreno"),
+      el("label", {}, "Avance", el("select", { id: "d-avance" }, el("option", { value: "" }, "Todos"),
+        el("option", { value: "exc-ok" }, "Excavación aprobada"), el("option", { value: "exc-pend" }, "Excavación pendiente"),
+        el("option", { value: "prot" }, "Con protocolo de excavación (valorizable)"), el("option", { value: "sinprot" }, "Sin protocolo de excavación"),
+        el("option", { value: "ins-ok" }, "Instalación de caja aprobada"), el("option", { value: "ph-ok" }, "Prueba hidráulica aprobada"),
+        el("option", { value: "obs" }, "Con observación"), el("option", { value: "sintramo" }, "Tramo que no está en las hojas de redes"))),
+      el("button", { class: "btn", type: "button", id: "d-limpiar" }, "Limpiar"),
+      el("button", { class: "btn", type: "button", id: "d-csv" }, "⬇ Descargar CSV")),
+    el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--ok)" }), "Aprobado"), el("span", {}, el("i", { style: "background:var(--bad)" }), "Observado"),
+      el("span", {}, el("i", { style: "background:var(--pend)" }), "Pendiente"), el("span", {}, "Orden: " + DOM_ETAPAS.map((e) => e.nombre.toLowerCase()).join(" · "))),
+    el("p", { class: "p", id: "d-info" }),
+    el("div", { class: "tablewrap", style: "max-height:65vh" }, el("table", {}, el("thead", {}, el("tr", {},
+      ["Lote", "Sector", "Cuad.", "Calle", "Tramo", "Condición", "Tipo", "Tubería (m)", "Terreno", "Etapas", "Prot. exc."].map((c, i) => el("th", { class: i === 7 ? "n" : null }, c)))),
+      el("tbody", { id: "d-tabla" }))));
+  const q = (id) => card.querySelector("#" + id);
+  const lista = () => (red === "alc" ? DOM.alc : DOM.agua) || [];
+  const opciones = (id, vals, etq) => { const s = q(id), a = s.value; while (s.options.length > 1) s.remove(1); for (const v of vals) s.add(new Option(etq ? etq(v) : v || "(sin dato)", v)); s.value = vals.includes(a) ? a : ""; };
+  const cuadrantes = () => { const s = q("d-sector").value; opciones("d-cuad", [...new Set(lista().filter((c) => !s || c.sector === s).map((c) => c.cuadrante))].filter(Boolean).sort(orden)); };
+  const recargarOpciones = () => {
+    opciones("d-sector", [...new Set(lista().map((c) => c.sector))].filter(Boolean).sort(orden));
+    opciones("d-ccon", [...new Set(lista().map((c) => c.ccon))].filter(Boolean).sort(orden), capital);
+    opciones("d-terreno", [...new Set(lista().map((c) => c.terreno))].filter(Boolean).sort(orden));
+    cuadrantes();
+  };
+  let VIS = [];
+  const filtrar = () => {
+    const tx = norm(q("d-buscar").value), s = q("d-sector").value, cu = q("d-cuad").value, cc = q("d-ccon").value, te = q("d-terreno").value, av = q("d-avance").value;
+    VIS = lista().filter((c) => (!tx || [c.lote, c.calle, c.ini, c.fin].some((x) => norm(x).includes(tx))) && (!s || c.sector === s) && (!cu || c.cuadrante === cu) &&
+      (!cc || c.ccon === cc) && (!te || c.terreno === te) &&
+      (!av || (av === "exc-ok" && c.et.exc.e === "APROBADO") || (av === "exc-pend" && c.et.exc.e !== "APROBADO") || (av === "prot" && !!c.et.exc.p) ||
+        (av === "sinprot" && !c.et.exc.p) || (av === "ins-ok" && c.et.ins.e === "APROBADO") || (av === "ph-ok" && c.et.ph.e === "APROBADO") ||
+        (av === "obs" && (!!c.obs || DOM_ETAPAS.some((e) => c.et[e.k].e === "OBSERVADO"))) || (av === "sintramo" && red === "alc" && !tramoDeConexion(c))));
+    const tb = q("d-tabla"); tb.replaceChildren();
+    for (const c of VIS.slice(0, 1500)) {
+      tb.append(el("tr", { class: "click", onclick: () => detalleLote(c.lote) }, el("td", { class: "nw" }, c.lote), el("td", {}, c.sector), el("td", {}, c.cuadrante),
+        el("td", {}, c.calle || ""), el("td", { class: "nw" }, c.ini ? `${c.ini} al ${c.fin}` : ""), el("td", {}, capital(c.ccon)), el("td", {}, c.tipo || ""),
+        el("td", { class: "n" }, c.lt != null ? nf(c.lt, 2) : ""), el("td", {}, c.terreno || ""),
+        el("td", {}, el("div", { class: "dots" }, DOM_ETAPAS.map((e) => el("span", { style: "background:" + colorE(c.et[e.k].e), title: `${e.nombre}: ${c.et[e.k].e}` })))),
+        el("td", {}, c.et.exc.p || "")));
+    }
+    if (!VIS.length) tb.append(el("tr", {}, el("td", { colspan: 11, class: "p" }, "No hay conexiones con estos filtros.")));
+    const lt = VIS.reduce((a, c) => a + (c.lt || 0), 0), le = VIS.reduce((a, c) => a + (c.le || 0), 0);
+    q("d-info").textContent = `${VIS.length} de ${lista().length} conexiones de ${red === "alc" ? "alcantarillado" : "agua"}` +
+      (lt ? ` · Tubería ${nf(lt, 2)} m · Excavación ${nf(le, 2)} m` : "") +
+      ` · Excavación aprobada ${VIS.filter((c) => c.et.exc.e === "APROBADO").length} · Con protocolo ${VIS.filter((c) => c.et.exc.p).length} · PH aprobada ${VIS.filter((c) => c.et.ph.e === "APROBADO").length}`;
+  };
+  const botones = [["alc", `Alcantarillado (${(DOM.alc || []).length})`], ["agua", `Agua (${(DOM.agua || []).length})`]].map(([k, t]) =>
+    el("button", { type: "button", "aria-pressed": String(k === red), onclick: () => { red = k; botones.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.red === red))); recargarOpciones(); filtrar(); }, "data-red": k }, t));
+  seg.append(...botones);
+  ["d-cuad", "d-ccon", "d-terreno", "d-avance"].forEach((id) => q(id).addEventListener("change", filtrar));
+  q("d-sector").addEventListener("change", () => { cuadrantes(); filtrar(); });
+  q("d-buscar").addEventListener("input", filtrar);
+  q("d-limpiar").addEventListener("click", () => { ["d-sector", "d-cuad", "d-ccon", "d-terreno", "d-avance"].forEach((id) => (q(id).value = "")); q("d-buscar").value = ""; cuadrantes(); filtrar(); });
+  q("d-csv").addEventListener("click", () => {
+    const cs = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const cab = ["Lote", "Frente", "Sector", "Cuadrante", "Calle", "Inicio", "Fin", "C.Red", "C.Conexión", "Tipo", "Long. tubería (m)", "Long. excavación (m)", "Altura prom. (m)", "Terreno",
+      ...DOM_ETAPAS.flatMap((e) => [e.nombre + " estado", e.nombre + " fecha", e.nombre + " protocolo"]), "Reemplazo de material", "Observación"];
+    const lin = VIS.map((c) => [c.lote, c.frente, c.sector, c.cuadrante, c.calle, c.ini, c.fin, c.cred, c.ccon, c.tipo, c.lt, c.le, c.h, c.terreno,
+      ...DOM_ETAPAS.flatMap((e) => [c.et[e.k].e, c.et[e.k].f, c.et[e.k].p]), c.et.exc.rem, c.obs].map(cs).join(";"));
+    const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + [cab.map(cs).join(";"), ...lin].join("\r\n")], { type: "text/csv;charset=utf-8" })), download: `domiciliarias_${red}.csv` });
+    document.body.append(a); a.click(); a.remove();
+  });
+  recargarOpciones();
+  filtrar();
+  return card;
+}
+
+function detalleLote(lote) {
+  const regs = DOM_LOTES.get(norm(lote)) || [];
+  const m = $("modal-cuerpo"); m.replaceChildren();
+  m.append(el("button", { class: "btn cerrar", onclick: cerrar }, "✕ Cerrar"), el("h3", {}, "Lote " + lote));
+  if (!regs.length) m.append(el("p", { class: "p" }, "No está en el Excel de domiciliarias."));
+  for (const c of regs) {
+    const t = c.red === "alc" ? tramoDeConexion(c) : null;
+    m.append(el("h4", { style: "margin:16px 0 4px;border-left:4px solid var(--dom);padding-left:8px" }, c.red === "alc" ? "Conexión de alcantarillado" : "Conexión de agua"),
+      el("p", { class: "p" }, [`Sector ${c.sector || "—"}`, `Cuadrante ${c.cuadrante || "—"}`, `Frente ${c.frente || "—"}`, c.calle, c.ccon ? "Conexión " + capital(c.ccon) : "",
+        c.cred ? "Red " + capital(c.cred) : "", c.tipo ? "Tipo " + c.tipo : "", c.lt != null ? `Tubería ${nf(c.lt, 2)} m` : "", c.le != null ? `Excavación ${nf(c.le, 2)} m` : "",
+        c.h != null ? `Altura prom. ${nf(c.h, 2)} m` : "", c.terreno ? "Terreno " + c.terreno : "", c.gis ? "GIS: " + c.gis : "", `fila ${c.f} del Excel`].filter(Boolean).join(" · ")));
+    if (c.red === "alc" && c.ini) m.append(el("div", { class: "chips-bz" }, el("span", { class: "p", style: "margin:0;align-self:center" }, "Tramo:"),
+      t ? el("button", { class: "btn", type: "button", onclick: () => detalle(t) }, t.tramo + " ▸") : el("span", { class: "chip pend", title: "No está en las hojas de tramos de redes" }, `${c.ini} al ${c.fin}`),
+      botonBuzon(c.ini), botonBuzon(c.fin)));
+    if (c.obs) m.append(el("div", { class: "callout bad", style: "cursor:default" }, "Observación: " + c.obs));
+    m.append(el("div", { class: "etapas" }, DOM_ETAPAS.map((e) => {
+      const s = c.et[e.k];
+      const l = [["Fecha", fecha(s.f)], ["Protocolo", s.p || "—"]];
+      if (e.k === "exc" && s.rem) l.push(["Reemplazo de material", s.rem]);
+      const ce = s.e === "APROBADO" ? "ok" : s.e === "OBSERVADO" ? "bad" : "pend";
+      return el("div", { class: "etapa", style: "border-left:4px solid var(--dom)" }, el("h4", {}, e.nombre, el("span", { class: "chip " + ce }, s.e)),
+        l.map(([a, v]) => el("div", {}, a + ": ", el("b", { style: "color:var(--fg)" }, v))));
+    })));
+  }
+  $("modal").hidden = false;
+}
+
+function tarjetaResumenDom() {
+  const card = el("div", { class: "card area-res", style: "--area:var(--dom)" });
+  card.append(el("h3", {}, "Domiciliarias", el("button", { class: "btn", type: "button", onclick: () => irA("dom") }, "Ver dashboard →")));
+  const k = (DOM.dashboard || []).find((x) => x.k === "kpis");
+  if (k) card.append(kpisDom(k.items));
+  const alc = DOM.alc || [], conProt = alc.filter((c) => c.et.exc.p).length;
+  card.append(el("div", { class: "callout info", onclick: () => irA("dom", "dom-lotes") },
+    `${nf(conProt, 0)} de ${nf(alc.length, 0)} lotes de alcantarillado con protocolo de excavación (valorizables) · ${nf((DOM.agua || []).length, 0)} lotes de agua registrados.`));
+  for (const it of (DOM.dashboard || []).filter((x) => x.k === "alerta")) card.append(el("div", { class: "callout " + (it.t.startsWith("⚠") ? "bad" : "info"), onclick: () => irA("dom") }, it.t));
+  return card;
+}
+
 // ===== Resumen =====
 function buscarTabla(area, regex) {
   const items = DATOS.dashboards[area] || [];
@@ -568,6 +751,7 @@ function pintarResumen() {
     }
     g.append(card);
   }
+  if (DOM) g.append(tarjetaResumenDom());
   sec.append(g);
   // Avance por sector combinado
   const tablas = Object.keys(AREAS).map((a) => [a, buscarTabla(a, /^Avance por sector/i)]).filter(([, t]) => t);
@@ -644,9 +828,9 @@ function filtrarTramos() {
       el("td", {}, t.tipo ? t.tipo.charAt(0) + t.tipo.slice(1).toLowerCase() : ""), el("td", { class: "n" }, t.lh != null ? nf(t.lh, 2) : ""),
       el("td", { class: "n" }, t.et.exc.tn ? nf(t.et.exc.tn, 2) : ""), el("td", { class: "n" }, t.et.exc.tr ? nf(t.et.exc.tr, 2) : ""),
       el("td", {}, el("div", { class: "dots" }, ETAPAS.map((e) => el("span", { style: "background:" + colorE(est(t, e.k)), title: `${e.nombre}: ${est(t, e.k)}` })))),
-      el("td", { class: "n" }, `${n}/${ETAPAS.length}`)));
+      el("td", { class: "n" }, `${n}/${ETAPAS.length}`), el("td", { class: "n" }, conexionesDeTramo(t).length || "")));
   }
-  if (!FILTRADOS.length) tb.append(el("tr", {}, el("td", { colspan: 10, class: "p" }, "No hay tramos con estos filtros.")));
+  if (!FILTRADOS.length) tb.append(el("tr", {}, el("td", { colspan: 11, class: "p" }, "No hay tramos con estos filtros.")));
   const m = metrosTerreno(FILTRADOS);
   $("tramos-info").textContent = `${FILTRADOS.length} de ${TRAMOS.length} tramos · Terreno normal: ${nf(m.tn, 2)} m · Terreno rocoso: ${nf(m.tr, 2)} m` +
     (m.tn + m.tr ? ` (${nf((m.tr / (m.tn + m.tr)) * 100, 1)}% rocoso)` : "");
@@ -683,6 +867,11 @@ function detalle(t) {
     el("h3", {}, t.tramo),
     el("p", { class: "p" }, `N° ${t.n} · Sector ${t.sector} · Cuadrante ${t.cuadrante} · Frente ${t.frente || "—"} · ${t.tipo} · LH ${t.lh ?? "—"} m · LI ${t.li ?? "—"} m · ${t.material || ""} ${t.dn ? "DN " + t.dn : ""} · Altura prom. ${t.alt ?? "—"} m`));
   if (BUZONES.length) m.append(el("div", { class: "chips-bz" }, el("span", { class: "p", style: "margin:0;align-self:center" }, "Buzones:"), extremos(t).map(botonBuzon)));
+  const cons = conexionesDeTramo(t);
+  if (DOM) m.append(el("div", { class: "chips-bz" }, el("span", { class: "p", style: "margin:0;align-self:center" }, `Conexiones domiciliarias (${cons.length}):`),
+    cons.length ? cons.map((c) => el("button", { class: "btn", type: "button", title: `Excavación ${c.et.exc.e} · Inst. caja ${c.et.ins.e} · PH ${c.et.ph.e}`, onclick: () => detalleLote(c.lote) },
+      el("span", { class: "dots", style: "display:inline-flex;margin-right:6px;vertical-align:-1px" }, DOM_ETAPAS.map((e) => el("span", { style: "width:9px;height:9px;background:" + colorE(c.et[e.k].e) }))), c.lote))
+      : el("span", { class: "p", style: "margin:0;align-self:center" }, "ninguna en el Excel de domiciliarias")));
   const obsTxt = [t.topo_obs, t.obs_ms, t.obs_alc].filter(Boolean).join(" · ");
   if (obsTxt) m.append(el("div", { class: "callout bad", style: "cursor:default" }, "Observación: " + obsTxt));
   m.append(el("div", { class: "etapas" }, ETAPAS.map((e) => {
@@ -709,6 +898,7 @@ function pintarTab(tab) {
   if (tab === "resumen") pintarResumen();
   else if (AREAS[tab]) pintarArea(tab);
   else if (tab === "tramos") filtrarTramos();
+  else if (tab === "dom") pintarDom();
   pintado[tab] = true;
 }
 async function cargar() {
@@ -719,6 +909,7 @@ async function cargar() {
     TRAMOS = DATOS.tramos || [];
     BUZONES = DATOS.buzones || [];
     BZ_MAP = new Map(BUZONES.map((b) => [norm(b.bz), b]));
+    prepararDom();
     const f = new Date(DATOS.actualizado);
     $("estado").textContent = "Datos del Excel al " + f.toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" }) + ", " +
       f.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }) + " · se actualiza a las 9:50 a. m. y 4:50 p. m.";

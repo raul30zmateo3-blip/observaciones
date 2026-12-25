@@ -1,7 +1,11 @@
 """Extrae del Excel «V. CONTROL REDES ALCANTARILLADO - PASCO.xlsx» los datos por tramo de las
 hojas TOPOGRAFIA, MECANICA DE SUELOS y ALCANTARILLADO, y los guarda en datos.json para la página.
 
-Uso: python3 extraer.py archivo.xlsx datos.json
+Uso: python3 extraer.py archivo.xlsx datos.json [domiciliarias.xlsx]
+
+Con el tercer archivo («V. CONTROL DOMICILIARIAS - PASCO.xlsx») agrega la clave "domiciliarias"
+(ver domiciliarias.py). Sin él, o si ese archivo da error, se conservan los datos de domiciliarias
+que ya tenía datos.json.
 """
 import base64
 import html
@@ -288,7 +292,28 @@ def leer_buzones(wb):
     return out
 
 
-def main(entrada, salida):
+def leer_domiciliarias(archivo, salida):
+    """Datos de domiciliarias nuevos; si no hay archivo o falla, los que ya estaban en datos.json."""
+    previo = None
+    try:
+        with open(salida, encoding="utf-8") as f:
+            previo = json.load(f).get("domiciliarias")
+    except (OSError, ValueError):
+        pass
+    if not archivo:
+        return previo, "sin archivo de domiciliarias; se conservan los datos anteriores"
+    try:
+        import domiciliarias
+        d = domiciliarias.leer(archivo)
+    except SystemExit as e:
+        return previo, f"ERROR {e}"
+    except Exception as e:  # noqa: BLE001 - cualquier fallo de ese Excel no debe frenar la actualización de redes
+        return previo, f"ERROR al leer domiciliarias: {type(e).__name__}: {e}"
+    d["actualizado"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return d, f"{len(d['alc'])} conexiones de alcantarillado, {len(d['agua'])} de agua"
+
+
+def main(entrada, salida, archivo_dom=None):
     wb = openpyxl.load_workbook(entrada, data_only=True, read_only=True)
     T = filas(wb, "TOPOGRAFIA", 0)
     M = filas(wb, "MECANICA DE SUELOS", 4)
@@ -396,15 +421,19 @@ def main(entrada, salida):
     if "DASHBOARD BUZONES" in wb.sheetnames:
         dashboards["bz"] = leer_dashboard(wb, "DASHBOARD BUZONES")
     buzones = leer_buzones(wb)
+    dom, msg_dom = leer_domiciliarias(archivo_dom, salida)
     datos = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "carpeta_protocolos": compartida, "pdf_url": pdf_url,
              "dashboards": dashboards, "tramos": tramos, "buzones": buzones}
+    if dom:
+        datos["domiciliarias"] = dom
     contenido = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))  # si falla, no toca datos.json
     with open(salida, "w", encoding="utf-8") as f:
         f.write(contenido)
     print("OK", len(tramos), "tramos")
     print("Buzones:", len(buzones))
     print(f"PDF enlazados: {con_pdf}; PDF sin id en pdf_ids.tsv / pdf_ids_dyr.tsv: {len(faltan)} (ver pdf_faltantes.txt)")
+    print("Domiciliarias:", msg_dom)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
